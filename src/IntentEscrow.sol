@@ -82,7 +82,7 @@ contract IntentEscrow is IIntentEscrow, Ownable2Step, Pausable, ReentrancyGuard 
         returns (bytes32 orderId)
     {
         _validateRoute(order);
-        _validateDeadlines(order.fillDeadline, order.expires);
+        _validateDeadlines(order);
         uint256 amount = order.inputs[0][1];
         if (amount < MIN_PER_ORDER) revert OrderTooSmall();
         if (amount > MAX_PER_ORDER) revert OrderTooLarge();
@@ -216,11 +216,13 @@ contract IntentEscrow is IIntentEscrow, Ownable2Step, Pausable, ReentrancyGuard 
         ) revert UnsupportedOrder();
     }
 
-    /// @dev Las sumas se hacen en `uint256`: no pueden dar la vuelta.
-    function _validateDeadlines(uint256 fillDeadline, uint256 expires) private view {
-        if (block.timestamp >= fillDeadline) revert FillDeadlinePassed();
-        if (expires < fillDeadline + MIN_PROOF_WINDOW) revert ProofWindowTooShort();
-        if (expires > block.timestamp + MAX_LOCK) revert LockTooLong();
+    /// @dev Se comprueba el orden de los plazos antes de restarlos: asi la resta no puede fallar con un panic (0x11).
+    function _validateDeadlines(StandardOrder calldata order) private view {
+        if (block.timestamp >= order.fillDeadline) revert FillDeadlinePassed();
+        if (order.expires < order.fillDeadline || order.expires - order.fillDeadline < MIN_PROOF_WINDOW) {
+            revert ProofWindowTooShort();
+        }
+        if (order.expires > block.timestamp + MAX_LOCK) revert LockTooLong();
     }
 
     /// @dev Calcula la huella de la entrega con los datos que firmo el usuario y mira si es la que llego por CCIP.

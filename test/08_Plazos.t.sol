@@ -25,6 +25,13 @@ contract PlazosTest is BaseTest {
         _lock(o);
     }
 
+    /// @dev Si el contrato restara sin comprobar antes, fallaria con un panic (0x11) y no con este error.
+    function test_expires_antes_que_fillDeadline_rechaza() public {
+        StandardOrder memory o = _order(1);
+        o.expires = o.fillDeadline - 1;
+        _lockFalla(o, IIntentEscrow.ProofWindowTooShort.selector);
+    }
+
     function test_devolucion_anterior_a_la_entrega_se_rechaza() public {
         StandardOrder memory o = _order(1);
         o.expires = o.fillDeadline - 1;

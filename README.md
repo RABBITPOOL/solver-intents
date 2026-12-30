@@ -32,7 +32,7 @@ Los tres contratos de la semana 1 están escritos y pasan sus tests. Nada está 
 
 ## Comprobarlo
 
-- `forge test`: los 103 tests.
+- `forge test`: los 104 tests.
 - `forge test --match-test test_carrera -vv`: entrega y devolución a la vez, y dos solvers.
 - `forge test --match-path test/Demo.t.sol -vv`: los saldos paso a paso.
 - `FOUNDRY_PROFILE=red forge test`: 3 tests con el USDC y el CCIP reales, en una copia local de Sepolia. No envía nada.
