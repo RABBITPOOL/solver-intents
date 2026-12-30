@@ -24,7 +24,8 @@ Leídas en las dos redes el 30-12-2026.
 Orden: contrato de entregas y emisor (Base Sepolia); receptor y escrow (Sepolia). Una transacción cada uno. El programa enseña los datos y pide un "si" antes de cada una; la contraseña la pide Foundry.
 
 1. En Git Bash, un clon nuevo solo para desplegar:
-   `git clone https://github.com/RABBITPOOL/solver-intents solver-intents-despliegue && cd solver-intents-despliegue && git submodule update --init`
+   `git clone https://github.com/RABBITPOOL/solver-intents solver-intents-despliegue && cd solver-intents-despliegue && git checkout COMMIT_REVISADO && git submodule update --init`
+   `COMMIT_REVISADO` es el número exacto que aprobó el auditor. Te lo da Claude en el chat: un commit no puede llevar escrito su propio número. Así, lo que se suba después a `main` no llega a esta carpeta. El aviso "detached HEAD" es normal.
 2. Escribir a mano la wallet de pausa en `despliegue/direcciones.json`.
 3. Repasar la parte C.
 4. Probar los avisos y ensayar los cuatro contratos en copias locales. Ninguno de los dos envía nada:
@@ -36,19 +37,20 @@ Orden: contrato de entregas y emisor (Base Sepolia); receptor y escrow (Sepolia)
    `bash script/verificar.sh`
    `bash script/verificar.sh etherscan`
 
-**Si se corta a medias,** se ejecuta lo mismo otra vez. Comprueba lo que ya está creado y sigue. Antes de enviar apunta el número de la transacción: con ese número solo puede entrar una, así que repetir no crea dos contratos iguales.
+**Si se corta a medias,** se ejecuta lo mismo otra vez. Comprueba lo que ya está creado y sigue. Antes de enviar apunta el número de la transacción: con ese número solo puede entrar una. Y si la anterior entra mientras se repite, el programa se niega a enviar otra.
 
 **Si algo va mal**
 
 | Lo que ves | Qué ha pasado | Qué hacer |
 |---|---|---|
-| "la transaccion no ha salido y no has gastado nada" | Contraseña mal escrita, corte de internet o nodo caído | Ejecutar lo mismo |
+| "no veo que la transaccion haya salido" | Contraseña mal escrita, corte de internet o nodo caído | Ejecutar lo mismo |
 | Más de 5 minutos sin avanzar | La red no la ha incluido | Ctrl+C y ejecutar lo mismo |
 | "hay una transaccion en camino" | Sigue pendiente | Esperar unos minutos y repetir. Si sigue igual: `bash script/desplegar.sh --acelerar 0xe4621Cdee00de1e2045251A9935abb039bd0a4f3 solver-deployer` |
 | "la transaccion ha entrado, pero ha fallado" | Se ha gastado su gas y no hay contrato | Parar y avisar a Claude, con el enlace que enseña |
+| "NO SE ENVIA: ha entrado otra transaccion" | La transacción anterior entró mientras el programa esperaba. No se envía otra | Nada, si a continuación la anota y sigue. Si se para, ejecutar lo mismo |
 | "no es el contrato esperado" o "ALGO NO COINCIDE" | Un dato o una dirección no son los correctos | Parar. No crear órdenes |
 
-`--acelerar` envía el mismo contrato con el mismo número de transacción y al menos el doble de precio. La red acepta una de las dos, nunca las dos, y las dos crearían el contrato en la misma dirección. No se cancela ni se acelera desde otra wallet ni a mano.
+`--acelerar` envía el mismo contrato con el mismo número de transacción y al menos el doble de precio. La red acepta una de las dos, nunca las dos, y las dos crearían el contrato en la misma dirección. Si la vieja entra antes de enviar la nueva, la nueva no se envía. No se cancela ni se acelera desde otra wallet ni a mano.
 
 **Gas del escrow.** Crearlo gasta unos 11,6 millones y se envía con un límite de 15,1 millones, un 30 % de margen. En Sepolia el máximo de 16.777.216 por transacción ya solo cuenta el gas de ejecución, no el de guardar datos, y aun contándolo todo quedaría por debajo.
 
@@ -58,7 +60,8 @@ Orden: contrato de entregas y emisor (Base Sepolia); receptor y escrow (Sepolia)
 
 **La carpeta**
 - [ ] Es un clon nuevo y el programa dice "El codigo es el auditado y no hay cambios sin guardar".
-- [ ] Commit auditado: `6c6af1d4c1a8754ab44742e8e1c0384512e43900`. OIF: `b260675f1d0402db86723d4e74ceb8939e48d38b`.
+- [ ] "Commit de esta carpeta" es, entero, el número que te dio Claude en el chat.
+- [ ] Commit auditado de los contratos: `6c6af1d4c1a8754ab44742e8e1c0384512e43900`. OIF: `b260675f1d0402db86723d4e74ceb8939e48d38b`.
 
 **Las wallets**
 - [ ] `walletDePausa` en el archivo es la dirección de `solver-guardian`, comparada entera. Ningún programa puede saber si es la correcta.

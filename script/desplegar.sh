@@ -169,7 +169,7 @@ paso() { # numero campo red rpc explorador
     [ "$(cast balance "$WALLET" --rpc-url "$rpc")" != 0 ] || parar "$WALLET no tiene ETH de prueba en $red."
     direccion="$(cast compute-address "$WALLET" --nonce "$nonce" | grep -o '0x[0-9a-fA-F]\{40\}')"
 
-    forge script "$PROGRAMA" --rpc-url "$rpc" --sender "$WALLET" --sig "crear(string)" "$campo" "${PRECIO[@]}" > "$EN_CURSO.txt" 2>&1 ||
+    forge script "$PROGRAMA" --rpc-url "$rpc" --sender "$WALLET" --sig "crear(string,address)" "$campo" "$direccion" "${PRECIO[@]}" > "$EN_CURSO.txt" 2>&1 ||
         { cat "$EN_CURSO.txt"; parar "el ensayo previo ha fallado. No se ha enviado nada."; }
     echo "Crea un contrato nuevo. No mueve USDC. Solo gasta ETH de prueba en gas."
     sed -n '/== Logs ==/,/^$/p' "$EN_CURSO.txt" | sed 1d
@@ -179,14 +179,15 @@ paso() { # numero campo red rpc explorador
     preguntar "Escribe si para enviarlo, o cualquier otra cosa para salir: " ||
         { echo "No se ha enviado. Lo anterior queda guardado."; exit 0; }
 
-    # Se apunta antes de enviar. Con el mismo numero de transaccion solo puede entrar una: repetir no crea dos.
+    # Se apunta antes de enviar. Con el mismo numero solo puede entrar una, y "crear" se niega si el numero ha cambiado
+    # mientras esperaba el "si": repetir no crea dos.
     # Cada intento guarda sus datos aparte: si no, Foundry se niega a seguir despues de un corte.
     export FOUNDRY_BROADCAST="broadcast/$campo-$(date +%s)"
     mkdir -p "$FOUNDRY_BROADCAST"
     [ -d cache/Desplegar.s.sol ] && { mv cache/Desplegar.s.sol "$FOUNDRY_BROADCAST/anterior" || parar "no puedo apartar los datos del intento anterior."; }
     echo "$campo $direccion $nonce $h" > "$EN_CURSO"
     echo "Si pasan 5 minutos sin avanzar, pulsa Ctrl+C y ejecuta lo mismo: no se crean dos contratos."
-    forge script "$PROGRAMA" --rpc-url "$rpc" --sender "$WALLET" "${FIRMA[@]}" "${PRECIO[@]}" --broadcast --sig "crear(string)" "$campo"
+    forge script "$PROGRAMA" --rpc-url "$rpc" --sender "$WALLET" "${FIRMA[@]}" "${PRECIO[@]}" --broadcast --sig "crear(string,address)" "$campo" "$direccion"
     h="$(ultimo_envio "$campo")"
     if [ -n "$h" ]; then
         echo "$campo $direccion $nonce $h" > "$EN_CURSO"
@@ -196,7 +197,7 @@ paso() { # numero campo red rpc explorador
     for _ in $(seq 20); do
         hay_contrato "$direccion" "$rpc" && { anotar "$campo" "$direccion" "$rpc"; return; }
         [ -z "$h" ] && [ "$(cast nonce "$WALLET" --block pending --rpc-url "$rpc")" = "$nonce" ] &&
-            parar "la transaccion no ha salido y no has gastado nada. Mira el error de arriba y ejecuta lo mismo otra vez."
+            parar "no veo que la transaccion haya salido. Mira el error de arriba y ejecuta lo mismo otra vez: no se crean dos contratos."
         sleep 3
     done
     [ "$(cast nonce "$WALLET" --rpc-url "$rpc")" = "$nonce" ] ||

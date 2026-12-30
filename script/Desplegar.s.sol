@@ -27,12 +27,15 @@ contract Desplegar is Script {
     string internal archivo = vm.envOr("DIRECCIONES", string("despliegue/direcciones.json"));
 
     /// @notice Crea el contrato. Sin `--broadcast` solo lo ensaya y ensena sus datos.
-    function crear(string calldata campo) external {
+    /// @dev La direccion depende del numero de la transaccion. Si no es la prevista es que otra ha entrado mientras
+    /// tanto: se para aqui, antes de enviar, porque seguir podria crear un segundo contrato.
+    function crear(string calldata campo, address prevista) external {
         _codigoAprobado(campo);
         _ensena(campo);
         vm.startBroadcast();
-        _nuevo(campo);
+        address nuevo = _nuevo(campo);
         vm.stopBroadcast();
+        require(nuevo == prevista, "NO SE ENVIA: ha entrado otra transaccion y la direccion ya no es la prevista");
     }
 
     /// @notice Comprueba que en esa direccion esta exactamente el contrato que toca, y entonces la anota.
