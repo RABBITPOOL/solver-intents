@@ -32,7 +32,6 @@ Orden: contrato de entregas y emisor (Base Sepolia); receptor y escrow (Sepolia)
    `bash script/desplegar.sh --simular 0xe4621Cdee00de1e2045251A9935abb039bd0a4f3`
 5. En Git Bash, dentro de esa carpeta:
    `bash script/desplegar.sh 0xe4621Cdee00de1e2045251A9935abb039bd0a4f3 solver-deployer`
-
 6. Publicar el código, sin gastar gas. Con clave gratuita de Etherscan en `.env`, el segundo:
    `bash script/verificar.sh`
    `bash script/verificar.sh etherscan`
