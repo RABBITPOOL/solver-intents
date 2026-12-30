@@ -10,6 +10,7 @@ Prototipo para mover USDC de prueba de **Sepolia** a **Base Sepolia** con una fi
 - **El rol de pausa puede frenar órdenes nuevas pero no tocar fondos.**
 - **Solo EVM. Solana como origen obliga a rehacer el escrow.**
 - **Si el usuario bloquea USDC y nunca reclama la devolución, el dinero queda en el escrow indefinidamente. No hay función de sweep ni de admin que pueda rescatarlo. El usuario puede reclamar la devolución en cualquier momento después de las 3 horas.**
+- **Las claves privadas que aparecen en test/ son inventadas y públicas. No envíes fondos reales a esas direcciones.**
 
 "Escrow" es el contrato de Sepolia que guarda el dinero del usuario hasta que se entrega o se devuelve.
 
@@ -32,7 +33,16 @@ Los tres contratos de la semana 1 están escritos y pasan sus tests. Nada está 
 
 ## Comprobarlo
 
-- `forge test`: los 104 tests.
+- `forge test`: los 113 tests.
 - `forge test --match-test test_carrera -vv`: entrega y devolución a la vez, y dos solvers.
 - `forge test --match-path test/Demo.t.sol -vv`: los saldos paso a paso.
-- `FOUNDRY_PROFILE=red forge test`: 3 tests con el USDC y el CCIP reales, en una copia local de Sepolia. No envía nada.
+- `FOUNDRY_PROFILE=red forge test`: 4 tests con el USDC y el CCIP reales, en copias locales de las dos redes. No envía nada.
+
+## Comprobar lo desplegado
+
+`FOUNDRY_PROFILE=desplegado forge test` lee los contratos reales de Sepolia y Base Sepolia y compara sus valores fijos y su código con lo esperado. No envía nada. **Todavía no se ha ejecutado contra contratos reales, porque no hay nada desplegado:** hasta entonces falla con `AUN_SIN_DESPLEGAR`.
+
+1. Antes de desplegar, escribir a mano la dirección de la wallet de pausa en `despliegue/direcciones.json`.
+2. Después, pegar las otras cuatro direcciones, copiadas de Etherscan y Basescan.
+
+Los demás valores esperados están escritos en `test/ComprobarDespliegue.sol`. Ninguno sale del programa de despliegue: así, un error suyo no se compara consigo mismo.

@@ -5,7 +5,7 @@ out = "out"
 libs = ["lib"]
 solc_version = "0.8.39"
 evm_version = "cancun"
-fs_permissions = [{ access = "read", path = "./out" }]
+fs_permissions = [{ access = "read", path = "./out" }, { access = "read", path = "./despliegue" }]
 optimizer = true
 optimizer_runs = 200
 via_ir = true
@@ -18,12 +18,17 @@ remappings = [
     "oif/=lib/oif-contracts/src/",
     "ccip/=lib/chainlink-ccip/contracts/",
 ]
-# Los tests que leen la Sepolia real van aparte: FOUNDRY_PROFILE=red forge test
-no_match_path = "test/red/*"
+# Aparte van los que leen redes reales: FOUNDRY_PROFILE=red forge test
+# y los que comprueban lo ya desplegado: FOUNDRY_PROFILE=desplegado forge test
+no_match_path = "test/{red,desplegado}/*"
 
 [profile.red]
 no_match_path = "test/nada/*"
 match_path = "test/red/*"
+
+[profile.desplegado]
+no_match_path = "test/nada/*"
+match_path = "test/desplegado/*"
 
 [invariant]
 fail_on_revert = true
