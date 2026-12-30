@@ -52,6 +52,29 @@ contract Desplegar is Script {
         console2.log("Wallet de pausa escrita por ti:", pausa);
     }
 
+    /// @notice Crea los cuatro contratos en copias locales de las dos redes, con las direcciones que tendrian de verdad.
+    /// @dev No usa `startBroadcast`: aunque alguien anadiera `--broadcast`, no hay nada que enviar. Escribe en un archivo
+    /// de ensayo, nunca en el bueno.
+    function simular(address quienDespliega) external {
+        require(!_es(archivo, "despliegue/direcciones.json"), "La simulacion no usa el archivo bueno");
+        uint256 base = vm.createFork(vm.envString("RPC_BASE_SEPOLIA"));
+        uint256 sepolia = vm.createFork(vm.envString("RPC_SEPOLIA"));
+        string[4] memory campos = ["contratoDeEntregas", "emisor", "receptor", "escrow"];
+        for (uint256 i; i < 4; ++i) {
+            vm.selectFork(i < 2 ? base : sepolia);
+            console2.log("");
+            console2.log(
+                string.concat(vm.toString(i + 1), " de 4: ", campos[i], i < 2 ? ", Base Sepolia" : ", Sepolia")
+            );
+            _codigoAprobado(campos[i]);
+            _ensena(campos[i]);
+            vm.prank(quienDespliega);
+            address nuevo = _nuevo(campos[i]);
+            vm.writeJson(string.concat('"', vm.toString(nuevo), '"'), archivo, string.concat(".", campos[i]));
+            console2.log("quedaria en:", nuevo);
+        }
+    }
+
     // ------------------------------------------------------------------ Interno
 
     function _nuevo(string memory campo) private returns (address) {

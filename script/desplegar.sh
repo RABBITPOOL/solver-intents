@@ -1,10 +1,13 @@
 #!/usr/bin/env bash
 # Crea los cuatro contratos en las redes de prueba, de uno en uno. Lo ejecuta Daniel en Git Bash:
 #   bash script/desplegar.sh <direccion de la wallet de despliegue> <nombre de su cuenta en Foundry>
+# Para ensayarlo sin enviar nada, con --simular delante de la direccion.
 # La contrasena la pide Foundry en la terminal: este programa no la lee ni la guarda.
 # Si se corta, se ejecuta otra vez igual: comprueba lo que ya esta creado y sigue por donde iba.
 . "$(dirname "$0")/comun.sh"
 export FOUNDRY_PROFILE=despliegue
+SIMULAR=no
+if [ "$1" = --simular ]; then SIMULAR=si; shift; fi
 WALLET="$1"
 CUENTA="$2"
 EN_CURSO="${DIRECCIONES%.json}.en-curso"
@@ -24,6 +27,7 @@ fi
 
 parar() { echo; echo "PARADO: $1"; exit 1; }
 
+cast to-check-sum-address "$WALLET" > /dev/null 2>&1 || parar "la direccion no esta bien escrita: $WALLET"
 codigo_aprobado || exit 1
 [ "$(cast chain-id --rpc-url "$RPC_BASE_SEPOLIA")" = 84532 ] || parar "no puedo leer Base Sepolia."
 [ "$(cast chain-id --rpc-url "$RPC_SEPOLIA")" = 11155111 ] || parar "no puedo leer Sepolia."
@@ -35,6 +39,30 @@ forge script "$PROGRAMA" --sig "walletDePausa(address)" "$WALLET" 2>&1 | grep -E
 echo "Wallet de despliegue:          $WALLET"
 echo "Saldo en Base Sepolia: $(cast balance "$WALLET" --ether --rpc-url "$RPC_BASE_SEPOLIA") ETH de prueba"
 echo "Saldo en Sepolia:      $(cast balance "$WALLET" --ether --rpc-url "$RPC_SEPOLIA") ETH de prueba"
+
+# Pide la contrasena y comprueba que esa cuenta es la de esa direccion. No envia nada.
+if [ "$ENSAYO" != si ]; then
+    echo
+    echo "Te pide la contrasena de $CUENTA. Mientras escribes no se ve nada, es normal."
+    cast wallet address --account "$CUENTA" > "$EN_CURSO.txt" || { rm -f "$EN_CURSO.txt"; parar "no se ha podido abrir la cuenta $CUENTA."; }
+    leida="$(grep -o '0x[0-9a-fA-F]\{40\}' "$EN_CURSO.txt" | tail -1 | tr 'A-F' 'a-f')"
+    rm -f "$EN_CURSO.txt"
+    [ "$leida" = "$(echo "$WALLET" | tr 'A-F' 'a-f')" ] || parar "$CUENTA es la cuenta $leida, no $WALLET."
+    echo "Contrasena correcta: $CUENTA es $WALLET"
+fi
+
+if [ "$SIMULAR" = si ]; then
+    ORIGINAL="$DIRECCIONES"
+    export DIRECCIONES=despliegue/ensayo-simulacion.json
+    printf '{"walletDePausa":"%s","contratoDeEntregas":"","emisor":"","receptor":"","escrow":""}\n' "$(campo walletDePausa "$ORIGINAL")" > "$DIRECCIONES"
+    forge script "$PROGRAMA" --sig "simular(address)" "$WALLET" > "$EN_CURSO.txt" 2>&1 ||
+        { cat "$EN_CURSO.txt"; rm -f "$EN_CURSO.txt"; parar "la simulacion ha fallado. No se ha enviado nada."; }
+    sed -n '/== Logs ==/,$p' "$EN_CURSO.txt" | sed 1d
+    rm -f "$EN_CURSO.txt" "$DIRECCIONES"
+    echo
+    echo "SIMULACION TERMINADA. No se ha enviado ninguna transaccion y $ORIGINAL no ha cambiado."
+    exit 0
+fi
 
 hay_contrato() { local c; c="$(cast code "$1" --rpc-url "$2")" || return 2; [ "$c" != 0x ]; }
 

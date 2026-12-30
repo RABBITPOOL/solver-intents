@@ -59,3 +59,36 @@ La semana 2 está en [despliegue/LISTA.md](despliegue/LISTA.md): direcciones ext
 Los dos se niegan a seguir si el código no es el del commit auditado o si hay cambios sin guardar, también en las librerías. **La comprobación todavía no se ha ejecutado contra contratos reales, porque no hay nada desplegado:** hasta entonces falla con `AUN_SIN_DESPLEGAR`.
 
 La wallet de pausa se escribe a mano en `despliegue/direcciones.json` antes de desplegar. Los valores esperados están escritos a mano en `test/ComprobarDespliegue.sol`, aparte de los del programa de despliegue: así, un error suyo no se compara consigo mismo.
+
+## Desarrollo local
+
+Todos los comandos se pegan en Git Bash, dentro de la carpeta del proyecto.
+
+**Preparar la carpeta**
+
+- `git clone https://github.com/RABBITPOOL/solver-intents && cd solver-intents && git submodule update --init`
+
+**Claves y variables**
+
+- Las wallets se guardan cifradas en Foundry, no en un archivo del proyecto: `cast wallet import solver-deployer --interactive`. Los programas las usan por su nombre, con `--account`, y Foundry pide la contraseña.
+- `.env` es solo para la clave de API de Etherscan, que sirve para publicar código y no mueve dinero. Tiene una línea: `ETHERSCAN_API_KEY=tu_clave`. Está en `.gitignore`.
+- Para cargarla en la ventana abierta: `set -a; source .env; set +a`. `script/verificar.sh` la lee solo, sin necesidad de esto.
+
+**Ejecutar los tests**
+
+- `forge test`: todos los tests.
+- `FOUNDRY_PROFILE=red forge test`: con el USDC y el CCIP reales, en copias locales.
+
+**Desplegar**
+
+- `bash script/desplegar.sh --simular 0xDireccion solver-deployer`: ensaya los cuatro contratos y pide la contraseña, sin enviar nada.
+- `bash script/desplegar.sh 0xDireccion solver-deployer`: despliega, preguntando antes de cada contrato.
+- `bash script/comprobar.sh`: comprueba lo desplegado.
+- `bash script/verificar.sh` y `bash script/verificar.sh etherscan`: publican el código.
+
+**Qué no hacer**
+
+- No escribir claves privadas ni frases semilla en `.env`, en un comando ni en ningún archivo del proyecto.
+- No subir claves. `despliegue/direcciones.json` sí se sube: solo tiene direcciones públicas.
+- No usar las wallets de `test/`: sus claves son públicas.
+- No usar en este proyecto una wallet que tenga dinero real, ni desplegar fuera de Sepolia y Base Sepolia.

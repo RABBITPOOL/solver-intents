@@ -27,7 +27,9 @@ Orden: contrato de entregas y emisor (Base Sepolia); receptor y escrow (Sepolia)
    `git clone https://github.com/RABBITPOOL/solver-intents solver-intents-despliegue && cd solver-intents-despliegue && git submodule update --init`
 2. Escribir a mano la wallet de pausa en `despliegue/direcciones.json`.
 3. Repasar la parte C.
-4. En Git Bash, dentro de esa carpeta, cambiando la dirección por la de `solver-deployer`:
+4. Ensayarlo. Pide la contraseña y crea los cuatro contratos en copias locales, sin enviar nada:
+   `bash script/desplegar.sh --simular 0xDireccionDeSolverDeployer solver-deployer`
+5. En Git Bash, dentro de esa carpeta, cambiando la dirección por la de `solver-deployer`:
    `bash script/desplegar.sh 0xDireccionDeSolverDeployer solver-deployer`
 
 **Si se corta a medias,** se ejecuta lo mismo otra vez. Comprueba lo que ya está creado y sigue. Antes de enviar apunta el número de la transacción: con ese número solo puede entrar una, así que repetir no crea dos contratos iguales.
@@ -89,7 +91,7 @@ La cuarta wallet, `solver-usuario`, es mejor que también sea de Foundry en la s
 - [ ] `bash script/comprobar.sh` termina con "TODO CORRECTO" y enseña los decimales de los dos USDC. El programa de despliegue ya lo ejecuta al final. Si falla, no se crea ninguna orden.
 - [ ] Las cuatro direcciones coinciden con las de tu wallet de despliegue en Etherscan y Basescan.
 - [ ] La wallet de pausa pausa y reanuda una vez. Es la única prueba de que la controlas.
-- [ ] Los cuatro contratos tienen el código verificado en Etherscan y Basescan.
+- [ ] Los cuatro contratos tienen el código verificado en Etherscan y Basescan (`bash script/verificar.sh etherscan`).
 
 Con una wallet nueva, un contrato de Sepolia y otro de Base Sepolia pueden tener la misma dirección. No es un error: la dirección depende de la wallet y de cuántas transacciones lleva en esa red.
 
