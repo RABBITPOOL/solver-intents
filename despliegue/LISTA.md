@@ -28,9 +28,9 @@ Orden: contrato de entregas y emisor (Base Sepolia); receptor y escrow (Sepolia)
 2. Escribir a mano la wallet de pausa en `despliegue/direcciones.json`.
 3. Repasar la parte C.
 4. Ensayarlo. Pide la contraseña y crea los cuatro contratos en copias locales, sin enviar nada:
-   `bash script/desplegar.sh --simular 0xDireccionDeSolverDeployer solver-deployer`
-5. En Git Bash, dentro de esa carpeta, cambiando la dirección por la de `solver-deployer`:
-   `bash script/desplegar.sh 0xDireccionDeSolverDeployer solver-deployer`
+   `bash script/desplegar.sh --simular 0xe4621Cdee00de1e2045251A9935abb039bd0a4f3 solver-deployer`
+5. En Git Bash, dentro de esa carpeta:
+   `bash script/desplegar.sh 0xe4621Cdee00de1e2045251A9935abb039bd0a4f3 solver-deployer`
 
 **Si se corta a medias,** se ejecuta lo mismo otra vez. Comprueba lo que ya está creado y sigue. Antes de enviar apunta el número de la transacción: con ese número solo puede entrar una, así que repetir no crea dos contratos iguales.
 
@@ -53,6 +53,8 @@ Orden: contrato de entregas y emisor (Base Sepolia); receptor y escrow (Sepolia)
 | `solver-guardian` | 0,01 | 0 | 0 | 0 | Pausar y reanudar una vez |
 | `solver-operador` | 0,05 | 0,02 | 0 | 10 | Entregar 10 órdenes, enviar 10 pruebas y cobrar |
 | `solver-usuario` | 0,05 | 0 | 11 | 0 | Bloquear 11 órdenes y recuperar una |
+
+Direcciones públicas: `solver-deployer` `0xe4621Cdee00de1e2045251A9935abb039bd0a4f3`, `solver-guardian` `0xBEDa7Ef20467eeA462205548359340F3E105e479`, `solver-operador` `0x59150a4bB5447d16452c69c5cBcA3C7E4EA58FD7`, `solver-usuario` `0xA50C9b968e62B988165bffD937806Dc4c15b2b4A`.
 
 Los USDC son exactos: 10 órdenes de 1 USDC y una más para la devolución, que vuelve. El ETH es una estimación con mucho margen, porque el precio del gas de Sepolia cambia bastante. De los 0,02 de Base Sepolia, unos 0,004 son las 10 tarifas de CCIP.
 

@@ -15,7 +15,8 @@ codigo_aprobado() {
     echo "Commit de esta carpeta:            $(git rev-parse HEAD)"
     echo "Commit auditado de los contratos:  $aprobado"
     echo "Commit de OIF en esta carpeta:     $(git -C lib/oif-contracts rev-parse HEAD)"
-    cambios="$(git status --porcelain --ignore-submodules=none -- . ':!despliegue/direcciones.json')" || return 1
+    cambios="$(git status --porcelain --ignore-submodules=none)" || return 1
+    cambios="$(echo "$cambios" | grep -v ' despliegue/direcciones\.json$')"
     if [ -n "$cambios" ]; then
         echo "PARADO: hay cambios sin guardar en la carpeta:"
         echo "$cambios"
