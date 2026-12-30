@@ -161,6 +161,8 @@ paso() { # numero campo red rpc explorador
     # Se apunta antes de enviar. Con el mismo numero de transaccion solo puede entrar una: repetir no crea dos.
     # Cada intento guarda sus datos aparte: si no, Foundry se niega a seguir despues de un corte.
     export FOUNDRY_BROADCAST="broadcast/$campo-$(date +%s)"
+    mkdir -p "$FOUNDRY_BROADCAST"
+    [ -d cache/Desplegar.s.sol ] && { mv cache/Desplegar.s.sol "$FOUNDRY_BROADCAST/anterior" || parar "no puedo apartar los datos del intento anterior."; }
     echo "$campo $direccion $nonce $h" > "$EN_CURSO"
     forge script "$PROGRAMA" --rpc-url "$rpc" --sender "$WALLET" "${FIRMA[@]}" "${PRECIO[@]}" --broadcast --sig "crear(string)" "$campo"
     h="$(cat "$FOUNDRY_BROADCAST"/*/*/crear-latest.json 2> /dev/null | grep -o '"hash": *"0x[0-9a-f]\{64\}"' | head -1 | grep -o '0x[0-9a-f]*')"
