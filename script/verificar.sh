@@ -34,6 +34,7 @@ fallos=0
 verificar() { # nombre red direccion contrato [datos]
     echo
     echo "=== $1: $3 ==="
+    echo "forge verify-contract $3 $4 --chain $2 --verifier $DONDE --watch${5:+ --constructor-args $5}"
     if [ -n "$5" ]; then
         forge verify-contract "$3" "$4" --chain "$2" --verifier "$DONDE" --watch --constructor-args "$5" || fallos=$((fallos + 1))
     else

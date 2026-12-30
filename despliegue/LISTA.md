@@ -33,7 +33,25 @@ Orden: contrato de entregas y emisor (Base Sepolia); receptor y escrow (Sepolia)
 5. En Git Bash, dentro de esa carpeta:
    `bash script/desplegar.sh 0xe4621Cdee00de1e2045251A9935abb039bd0a4f3 solver-deployer`
 
+6. Publicar el código, sin gastar gas. Con clave gratuita de Etherscan en `.env`, el segundo:
+   `bash script/verificar.sh`
+   `bash script/verificar.sh etherscan`
+
 **Si se corta a medias,** se ejecuta lo mismo otra vez. Comprueba lo que ya está creado y sigue. Antes de enviar apunta el número de la transacción: con ese número solo puede entrar una, así que repetir no crea dos contratos iguales.
+
+**Si algo va mal**
+
+| Lo que ves | Qué ha pasado | Qué hacer |
+|---|---|---|
+| "la transaccion no ha salido y no has gastado nada" | Contraseña mal escrita, corte de internet o nodo caído | Ejecutar lo mismo |
+| Más de 5 minutos sin avanzar | La red no la ha incluido | Ctrl+C y ejecutar lo mismo |
+| "hay una transaccion en camino" | Sigue pendiente | Esperar unos minutos y repetir. Si sigue igual: `bash script/desplegar.sh --acelerar 0xe4621Cdee00de1e2045251A9935abb039bd0a4f3 solver-deployer` |
+| "la transaccion ha entrado, pero ha fallado" | Se ha gastado su gas y no hay contrato | Parar y avisar a Claude, con el enlace que enseña |
+| "no es el contrato esperado" o "ALGO NO COINCIDE" | Un dato o una dirección no son los correctos | Parar. No crear órdenes |
+
+`--acelerar` envía el mismo contrato con el mismo número de transacción y al menos el doble de precio. La red acepta una de las dos, nunca las dos, y las dos crearían el contrato en la misma dirección. No se cancela ni se acelera desde otra wallet ni a mano.
+
+**Gas del escrow.** Crearlo gasta unos 11,6 millones y se envía con un límite de 15,1 millones, un 30 % de margen. En Sepolia el máximo de 16.777.216 por transacción ya solo cuenta el gas de ejecución, no el de guardar datos, y aun contándolo todo quedaría por debajo.
 
 **Quién escribe el archivo.** La wallet de pausa, tú, antes. Las otras cuatro direcciones, el programa, cada una después de leer en la red que ahí está el contrato correcto. Los valores esperados (USDC, routers, límites) siguen escritos a mano y por separado en `test/ComprobarDespliegue.sol`, y el código esperado en `despliegue/aprobado.json`.
 

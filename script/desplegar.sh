@@ -162,7 +162,7 @@ paso() { # numero campo red rpc explorador
         fi
     elif [ "$c" = "$campo" ]; then
         # Ese numero ya esta gastado y no hay contrato: solo se sigue si la red confirma que fallo.
-        [ -n "$h" ] && [ "$(cast receipt "$h" status --rpc-url "$rpc" 2> /dev/null | cut -c1)" = 0 ] ||
+        [ -n "$h" ] && [ "$(cast receipt "$h" --json --rpc-url "$rpc" 2> /dev/null | grep -o '"status": *"[^"]*"' | grep -o '0x[0-9]*')" = 0x0 ] ||
             parar "el intento anterior ya no esta en camino, pero no veo su contrato en $d. Espera unos minutos y repite. Si sigue igual, avisa a Claude."
         echo "El intento anterior fallo y no creo nada: $web/tx/$h"
     fi
