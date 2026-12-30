@@ -106,10 +106,16 @@ contract FuncionesTest is BaseTest {
         string[3] memory nombres = [ESCROW, SENDER, RECEIVER];
         for (uint256 i; i < 3; ++i) {
             _exigirContrato(nombres[i]);
-            string[] memory tipos = vm.parseJsonStringArray(vm.readFile(_artefacto(nombres[i])), "$.abi[*].type");
-            assertGt(tipos.length, 0);
-            assertFalse(_contiene(tipos, "fallback"), "tiene fallback");
-            assertFalse(_contiene(tipos, "receive"), "acepta ETH suelto");
+            string memory json = vm.readFile(_artefacto(nombres[i]));
+            uint256 k;
+            for (;; ++k) {
+                string memory ruta = string.concat(".abi[", vm.toString(k), "].type");
+                if (!vm.keyExistsJson(json, ruta)) break;
+                bytes32 tipo = keccak256(bytes(vm.parseJsonString(json, ruta)));
+                assertTrue(tipo != keccak256("fallback"), "tiene fallback");
+                assertTrue(tipo != keccak256("receive"), "acepta ETH suelto");
+            }
+            assertGt(k, 0);
         }
         _sinCodigoAjeno(address(escrow).code);
         _sinCodigoAjeno(address(sender).code);

@@ -62,6 +62,16 @@ contract ReentradaTest is BaseTest {
         _comprobarRechazo();
     }
 
+    function test_al_cobrar_no_se_puede_cobrar_otra_orden() public {
+        StandardOrder memory a = _order(1);
+        StandardOrder memory b = _order(2);
+        (, uint32 filledA) = _listaParaCobrar(a);
+        (, uint32 filledB) = _listaParaCobrar(b);
+        evil.arm(address(escrow), abi.encodeCall(escrow.claim, (b, solver, filledB)));
+        escrow.claim(a, solver, filledA);
+        _comprobarRechazo();
+    }
+
     function test_al_cobrar_no_se_puede_devolver_la_misma() public {
         StandardOrder memory a = _order(1);
         (bytes32 idA, uint32 filledAt) = _listaParaCobrar(a);

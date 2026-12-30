@@ -18,12 +18,21 @@ Prototipo para mover USDC de prueba de **Sepolia** a **Base Sepolia** con una fi
 - **Se confía en CCIP.** Si diera por buena una entrega falsa, alguien cobraría sin haber entregado.
 - **La cartera no enseña todos los datos al firmar.** Muestra la cantidad, el contrato y el plazo de entrega. El destinatario y el plazo de devolución van resumidos en un código.
 - **El límite total se puede ocupar.** Alguien con 100 USDC de prueba puede llenarlo durante unas horas. Nadie pierde dinero, pero no entran órdenes nuevas.
+- **Si Circle bloquea al solver, no puede cobrar.** Pasado el plazo, el usuario puede recuperar su dinero y quedarse también con lo entregado.
 - **USDC enviado directamente al escrow, sin firmar una orden, no se puede recuperar.**
 - **El solver paga antes de que Sepolia sea definitiva.** Si la red deshace el bloque de la orden, pierde esa entrega.
 
 ## Estado
 
-Nada está desplegado y los contratos aún no están escritos. `src/interfaces/` tiene la lista aprobada de funciones, sin lógica, y `test/` los tests que tendrán que cumplir.
+Los tres contratos de la semana 1 están escritos y pasan sus tests. Nada está desplegado y falta la revisión aparte.
 
-- `forge test`: hasta que existan los contratos, 88 tests fallan con `FALTA_ESCRIBIR_EL_CONTRATO` y pasan los 7 del contrato de OIF.
-- `FOUNDRY_PROFILE=red forge test`: 3 tests con el USDC y el CCIP reales, en una copia local de Sepolia.
+- `src/IntentEscrow.sol` (Sepolia): guarda el dinero, paga al solver o lo devuelve.
+- `src/FillProofSender.sol` (Base Sepolia): comprueba la entrega y envía la prueba.
+- `src/FillProofReceiver.sol` (Sepolia): recibe la prueba y la guarda.
+
+## Comprobarlo
+
+- `forge test`: los 103 tests.
+- `forge test --match-test test_carrera -vv`: entrega y devolución a la vez, y dos solvers.
+- `forge test --match-path test/Demo.t.sol -vv`: los saldos paso a paso.
+- `FOUNDRY_PROFILE=red forge test`: 3 tests con el USDC y el CCIP reales, en una copia local de Sepolia. No envía nada.
