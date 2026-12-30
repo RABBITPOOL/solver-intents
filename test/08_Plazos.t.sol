@@ -25,6 +25,27 @@ contract PlazosTest is BaseTest {
         _lock(o);
     }
 
+    function test_devolucion_anterior_a_la_entrega_se_rechaza() public {
+        StandardOrder memory o = _order(1);
+        o.expires = o.fillDeadline - 1;
+        _lockFalla(o, IIntentEscrow.ProofWindowTooShort.selector);
+        o.expires = uint32(vm.getBlockTimestamp() - 1);
+        _lockFalla(o, IIntentEscrow.ProofWindowTooShort.selector);
+        o.expires = 0;
+        _lockFalla(o, IIntentEscrow.ProofWindowTooShort.selector);
+    }
+
+    function testFuzz_la_devolucion_nunca_queda_a_menos_de_una_hora(uint32 entrega, uint32 devolucion) public {
+        StandardOrder memory o = _order(1);
+        o.fillDeadline = uint32(bound(entrega, vm.getBlockTimestamp() + 1, type(uint32).max));
+        o.expires = uint32(bound(devolucion, 0, _menor(uint256(o.fillDeadline) + 1 hours - 1, type(uint32).max)));
+        _lockFalla(o, IIntentEscrow.ProofWindowTooShort.selector);
+    }
+
+    function _menor(uint256 a, uint256 b) private pure returns (uint256) {
+        return a < b ? a : b;
+    }
+
     function test_maximo_seis_horas_de_bloqueo() public {
         StandardOrder memory o = _order(1);
         o.expires = uint32(vm.getBlockTimestamp() + 6 hours + 1);

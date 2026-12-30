@@ -111,6 +111,7 @@ contract LimitesTest is BaseTest {
     }
 
     function _noSeDespliega(IIntentEscrow.Config memory c) private {
+        _exigirContrato(ESCROW);
         (address creado, bytes memory error_) = _crear(ESCROW, abi.encode(c, guardian));
         assertEq(creado, address(0), "no deberia desplegarse");
         assertEq(bytes4(error_), IIntentEscrow.InvalidConfig.selector);

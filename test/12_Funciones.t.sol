@@ -1,12 +1,13 @@
 // SPDX-License-Identifier: MIT
 pragma solidity 0.8.39;
 
+import { IIntentEscrow } from "../src/interfaces/IIntentEscrow.sol";
 import { BaseTest } from "./Base.t.sol";
 
 /// @notice Comprueba que cada contrato tiene exactamente las funciones aprobadas por Daniel: ni una mas ni una menos.
 contract FuncionesTest is BaseTest {
     function _iguales(string memory nombre) private view {
-        assertTrue(vm.exists(_artefacto(nombre)), string.concat("FALTA_ESCRIBIR_EL_CONTRATO: ", nombre));
+        _exigirContrato(nombre);
         string[] memory hay = _funciones(_artefacto(nombre));
         string[] memory aprobadas = _funciones(_artefacto(string.concat("I", nombre)));
         for (uint256 i; i < hay.length; ++i) {
@@ -63,5 +64,66 @@ contract FuncionesTest is BaseTest {
         assertEq(receiver.SOURCE_SELECTOR(), BASE_SELECTOR);
         assertEq(receiver.SOURCE_CHAIN_ID(), BASE);
         assertEq(receiver.PROOF_SENDER(), address(sender));
+    }
+
+    function test_renounceOwnership_existe_pero_siempre_falla() public {
+        _exigirContrato(ESCROW);
+        assertTrue(_contiene(_funciones(_artefacto(ESCROW)), "renounceOwnership()"), "debe existir");
+        address[3] memory quien = [guardian, user, stranger];
+        for (uint256 i; i < 3; ++i) {
+            vm.prank(quien[i]);
+            vm.expectRevert(IIntentEscrow.RenounceDisabled.selector);
+            escrow.renounceOwnership();
+        }
+        assertEq(escrow.owner(), guardian);
+    }
+
+    /// @dev Llama por su nombre a las funciones tipicas para vaciar o cambiar un contrato: ninguna debe existir.
+    function test_no_hay_sweep_ni_upgrade_ni_retirada_de_admin() public {
+        _exigirContrato(ESCROW);
+        usdcS.mint(address(escrow), 50e6);
+        bytes[8] memory llamadas = [
+            abi.encodeWithSignature("sweep(address)", usdcS),
+            abi.encodeWithSignature("sweep(address,address,uint256)", usdcS, guardian, 1),
+            abi.encodeWithSignature("rescueTokens(address,address,uint256)", usdcS, guardian, 1),
+            abi.encodeWithSignature("withdraw(uint256)", 1),
+            abi.encodeWithSignature("emergencyWithdraw()"),
+            abi.encodeWithSignature("upgradeTo(address)", stranger),
+            abi.encodeWithSignature("upgradeToAndCall(address,bytes)", stranger, ""),
+            abi.encodeWithSignature("initialize(address)", guardian)
+        ];
+        vm.startPrank(guardian);
+        for (uint256 i; i < llamadas.length; ++i) {
+            (bool ok,) = address(escrow).call(llamadas[i]);
+            assertFalse(ok, "no deberia existir");
+        }
+        assertEq(usdcS.balanceOf(address(escrow)), 50e6);
+    }
+
+    /// @dev La lista de funciones no ensena las puertas traseras de este tipo, asi que se mira el codigo compilado:
+    /// sin fallback, sin ejecutar codigo de otro contrato (asi funcionan los upgrade) y sin autodestruccion.
+    function test_ningun_contrato_puede_cambiar_su_codigo() public view {
+        string[3] memory nombres = [ESCROW, SENDER, RECEIVER];
+        for (uint256 i; i < 3; ++i) {
+            _exigirContrato(nombres[i]);
+            string[] memory tipos = vm.parseJsonStringArray(vm.readFile(_artefacto(nombres[i])), "$.abi[*].type");
+            assertGt(tipos.length, 0);
+            assertFalse(_contiene(tipos, "fallback"), "tiene fallback");
+            assertFalse(_contiene(tipos, "receive"), "acepta ETH suelto");
+        }
+        _sinCodigoAjeno(address(escrow).code);
+        _sinCodigoAjeno(address(sender).code);
+        _sinCodigoAjeno(address(receiver).code);
+    }
+
+    function _sinCodigoAjeno(bytes memory codigo) private pure {
+        // Los dos ultimos bytes dicen cuanto ocupan los metadatos, que no son instrucciones.
+        uint256 n = codigo.length;
+        n -= 2 + (uint256(uint8(codigo[n - 2])) << 8) + uint8(codigo[n - 1]);
+        for (uint256 i; i < n; ++i) {
+            uint8 op = uint8(codigo[i]);
+            if (op >= 0x60 && op <= 0x7f) i += op - 0x5f;
+            else assertTrue(op != 0xf4 && op != 0xf2 && op != 0xff, "ejecuta codigo ajeno o se autodestruye");
+        }
     }
 }

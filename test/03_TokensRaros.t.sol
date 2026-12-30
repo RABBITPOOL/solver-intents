@@ -46,4 +46,34 @@ contract TokensRarosTest is BaseTest {
         escrow.refund(idA);
         assertEq(token.balanceOf(user), 990e6, "al desbloquearlo, recupera su dinero");
     }
+
+    /// @dev Decidido asi: no hay cuenta alternativa de cobro. Si no lo desbloquean a tiempo, pierde el solver.
+    function test_solver_bloqueado_por_circle_no_cobra_y_la_orden_sigue_bloqueada() public {
+        BlocklistToken token = new BlocklistToken();
+        _montar(token, new MockUSDC(6));
+        StandardOrder memory a = _order(1);
+        StandardOrder memory b = _order(2);
+        (bytes32 idA, uint32 filledAt) = _listaParaCobrar(a);
+        (bytes32 idB, uint32 filledAtB) = _listaParaCobrar(b);
+
+        token.setBlocked(solver, true);
+        vm.expectRevert("Blacklistable: account is blacklisted");
+        escrow.claim(a, solver, filledAt);
+        _assertEstado(idA, IIntentEscrow.OrderStatus.Locked);
+        assertEq(escrow.totalLocked(), 2 * IN, "el dinero sigue guardado");
+
+        // Si lo desbloquean antes de la devolucion, cobra.
+        token.setBlocked(solver, false);
+        escrow.claim(a, solver, filledAt);
+        assertEq(token.balanceOf(solver), IN);
+
+        // Si no, el usuario puede recuperar su dinero: queda cobrado en las dos redes.
+        token.setBlocked(solver, true);
+        vm.warp(uint256(b.expires) + 1);
+        vm.expectRevert("Blacklistable: account is blacklisted");
+        escrow.claim(b, solver, filledAtB);
+        escrow.refund(idB);
+        assertEq(token.balanceOf(user), 990e6, "recupera los 10 de la orden b");
+        assertEq(usdcB.balanceOf(user), 2 * OUT, "y conserva lo entregado");
+    }
 }

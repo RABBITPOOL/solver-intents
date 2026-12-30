@@ -180,6 +180,7 @@ contract PruebaCcipTest is BaseTest {
     // ------------------------------------------------------------------ Despliegue
 
     function _noSeDespliega(string memory nombre, bytes memory datos, bytes4 esperado) private {
+        _exigirContrato(nombre);
         (address creado, bytes memory error_) = _crear(nombre, datos);
         assertEq(creado, address(0), "no deberia desplegarse");
         assertEq(bytes4(error_), esperado);

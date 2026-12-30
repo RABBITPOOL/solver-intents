@@ -83,6 +83,7 @@ contract CuentasTest is BaseTest {
     /// forge-config: default.invariant.runs = 128
     /// forge-config: default.invariant.depth = 100
     function invariant_las_cuentas_cuadran() public view {
+        _exigirContrato(ESCROW);
         assertEq(usdcS.balanceOf(address(escrow)), escrow.totalLocked());
         assertEq(escrow.totalLocked(), opened - claimed - refunded);
         assertLe(escrow.totalLocked(), 100e6);

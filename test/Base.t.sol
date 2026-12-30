@@ -24,6 +24,10 @@ abstract contract Despliegue is Test {
         return string.concat("out/", nombre, ".sol/", nombre, ".json");
     }
 
+    function _exigirContrato(string memory nombre) internal view {
+        assertTrue(vm.exists(_artefacto(nombre)), string.concat("FALTA_ESCRIBIR_EL_CONTRATO: ", nombre));
+    }
+
     /// @dev Devuelve el contrato, o el error con el que se nego a desplegarse.
     function _crear(string memory nombre, bytes memory datos) internal returns (address creado, bytes memory error_) {
         if (!vm.exists(_artefacto(nombre))) return (address(new ContratoPendiente()), "");

@@ -134,4 +134,15 @@ contract AccesosTest is BaseTest {
         _lockFalla(o, IIntentEscrow.InvalidOrderStatus.selector);
         assertEq(usdcS.balanceOf(user), 990e6);
     }
+
+    /// @dev La firma caduca con el plazo de entrega. Una firmada hasta el plazo de devolucion no vale.
+    function test_la_firma_debe_caducar_con_el_plazo_de_entrega() public {
+        StandardOrder memory o = _order(1);
+        bytes32 id = escrow.orderIdentifier(o);
+        bytes32 structHash =
+            keccak256(abi.encode(usdcS.RECEIVE_TYPEHASH(), user, address(escrow), IN, 0, o.expires, id));
+        (uint8 v, bytes32 r, bytes32 s) =
+            vm.sign(userKey, keccak256(abi.encodePacked("\x19\x01", usdcS.DOMAIN_SEPARATOR(), structHash)));
+        _firmaFalla(o, abi.encodePacked(r, s, v));
+    }
 }
