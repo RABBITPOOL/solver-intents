@@ -27,8 +27,8 @@ Orden: contrato de entregas y emisor (Base Sepolia); receptor y escrow (Sepolia)
    `git clone https://github.com/RABBITPOOL/solver-intents solver-intents-despliegue && cd solver-intents-despliegue && git submodule update --init`
 2. Escribir a mano la wallet de pausa en `despliegue/direcciones.json`.
 3. Repasar la parte C.
-4. En Git Bash, dentro de esa carpeta, con la dirección de la wallet de despliegue y el nombre de su cuenta en Foundry:
-   `bash script/desplegar.sh 0xWalletDeDespliegue nombre-de-la-cuenta`
+4. En Git Bash, dentro de esa carpeta, cambiando la dirección por la de `solver-deployer`:
+   `bash script/desplegar.sh 0xDireccionDeSolverDeployer solver-deployer`
 
 **Si se corta a medias,** se ejecuta lo mismo otra vez. Comprueba lo que ya está creado y sigue. Antes de enviar apunta el número de la transacción: con ese número solo puede entrar una, así que repetir no crea dos contratos iguales.
 
@@ -41,9 +41,20 @@ Orden: contrato de entregas y emisor (Base Sepolia); receptor y escrow (Sepolia)
 - [ ] Commit auditado: `6c6af1d4c1a8754ab44742e8e1c0384512e43900`. OIF: `b260675f1d0402db86723d4e74ceb8939e48d38b`.
 
 **Las wallets**
-- [ ] `walletDePausa` en el archivo es la tuya, comparada entera con MetaMask. Ningún programa puede saber si es la correcta.
+- [ ] `walletDePausa` en el archivo es la dirección de `solver-guardian`, comparada entera. Ningún programa puede saber si es la correcta.
 - [ ] Tienes acceso a ella y no es la de despliegue.
-- [ ] La wallet de despliegue tiene ETH de prueba: 0,05 en Sepolia y 0,01 en Base Sepolia sobran.
+- [ ] Cada wallet tiene el saldo de prueba de esta tabla.
+
+| Wallet | ETH en Sepolia | ETH en Base Sepolia | USDC en Sepolia | USDC en Base Sepolia | Para qué |
+|---|---|---|---|---|---|
+| `solver-deployer` | 0,05 | 0,01 | 0 | 0 | Crear los cuatro contratos |
+| `solver-guardian` | 0,01 | 0 | 0 | 0 | Pausar y reanudar una vez |
+| `solver-operador` | 0,05 | 0,02 | 0 | 10 | Entregar 10 órdenes, enviar 10 pruebas y cobrar |
+| `solver-usuario` | 0,05 | 0 | 11 | 0 | Bloquear 11 órdenes y recuperar una |
+
+Los USDC son exactos: 10 órdenes de 1 USDC y una más para la devolución, que vuelve. El ETH es una estimación con mucho margen, porque el precio del gas de Sepolia cambia bastante. De los 0,02 de Base Sepolia, unos 0,004 son las 10 tarifas de CCIP.
+
+La cuarta wallet, `solver-usuario`, es mejor que también sea de Foundry en la semana 2. El programa de órdenes funciona en la terminal y MetaMask solo firma desde una página web, que llega en la semana 4. Entonces se prueba con MetaMask.
 
 **1. Contrato de entregas (Base Sepolia)**
 - [ ] No lleva datos.
@@ -68,7 +79,7 @@ Orden: contrato de entregas y emisor (Base Sepolia); receptor y escrow (Sepolia)
 - [ ] outputSettler: la dirección del paso 1
 - [ ] proofSender: la dirección del paso 2
 - [ ] minPerOrder `1000000` (1 USDC), maxPerOrder `10000000` (10), maxTotalLocked `100000000` (100)
-- [ ] guardian: tu wallet de pausa
+- [ ] guardian: la dirección de `solver-guardian`
 
 **Emisor y receptor**
 - [ ] El receptor apunta al emisor (`PROOF_SENDER`), y el escrow apunta a los dos.
