@@ -6,12 +6,13 @@ import { StandardOrder } from "oif/input/types/StandardOrderType.sol";
 
 import { IIntentEscrow } from "../src/interfaces/IIntentEscrow.sol";
 import { BaseTest } from "./Base.t.sol";
+import { MockUSDC } from "./mocks/Tokens.sol";
 
 contract LimitesTest is BaseTest {
     function test_minimo_un_usdc() public {
         _lockFalla(_order(1, 1e6 - 1, OUT), IIntentEscrow.OrderTooSmall.selector);
         _lockFalla(_order(1, 0, OUT), IIntentEscrow.OrderTooSmall.selector);
-        _lock(_order(1, 1e6, OUT));
+        _lock(_order(1, 1e6, 1e6));
     }
 
     function test_maximo_diez_usdc() public {
@@ -177,5 +178,29 @@ contract LimitesTest is BaseTest {
         c.outputChainId = 8453;
         _noSeDespliega(c);
         _desplegar(ESCROW, abi.encode(_config(), guardian));
+    }
+
+    /// @dev La comision es 0: se entrega exactamente lo que se bloquea.
+    function test_cantidad_entregada_debe_igualar_la_bloqueada() public {
+        _lockFalla(_order(1, 10e6, 10e6 - 1), IIntentEscrow.AmountMismatch.selector);
+        _lockFalla(_order(1, 10e6, 10e6 + 1), IIntentEscrow.AmountMismatch.selector);
+        _lockFalla(_order(1, 10e6, 1), IIntentEscrow.AmountMismatch.selector);
+        _lockFalla(_order(1, 5e6, type(uint256).max), IIntentEscrow.AmountMismatch.selector);
+        _lock(_order(1, 5e6, 5e6));
+        _lock(_order(2, 10e6, 10e6));
+    }
+
+    /// @dev Con decimales distintos, la misma cifra seria otra cantidad de dinero en cada red.
+    function test_no_se_despliega_con_decimales_distintos() public {
+        IIntentEscrow.Config memory c = _config();
+        c.outputDecimals = 18;
+        _noSeDespliega(c);
+        c.outputDecimals = 0;
+        _noSeDespliega(c);
+        c.outputDecimals = 6;
+        c.inputToken = address(new MockUSDC(18));
+        _noSeDespliega(c);
+        c.outputDecimals = 18;
+        _desplegar(ESCROW, abi.encode(c, guardian)); // distintos de 6, pero iguales entre si
     }
 }

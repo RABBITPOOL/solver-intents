@@ -92,11 +92,13 @@ contract AccesosTest is BaseTest {
         o.user = stranger;
         _firmaFalla(o, firma);
         o = _order(1);
-        o.outputs[0].amount = 1;
-        _firmaFalla(o, firma);
+        o.outputs[0].amount = 9e6;
+        _lockFalla(o, IIntentEscrow.AmountMismatch.selector); // tampoco se llega a mirar la firma
         o = _order(1);
         o.inputs[0][1] = 9e6;
-        _firmaFalla(o, firma);
+        _lockFalla(o, IIntentEscrow.AmountMismatch.selector);
+        o.outputs[0].amount = 9e6;
+        _firmaFalla(o, firma); // las dos cantidades cambiadas a la vez
         o = _order(1);
         o.nonce = 2;
         _firmaFalla(o, firma);

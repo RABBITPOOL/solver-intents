@@ -3,6 +3,7 @@ pragma solidity 0.8.39;
 
 import { Ownable, Ownable2Step } from "@openzeppelin/contracts/access/Ownable2Step.sol";
 import { IERC20 } from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
+import { IERC20Metadata } from "@openzeppelin/contracts/token/ERC20/extensions/IERC20Metadata.sol";
 import { SafeERC20 } from "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol";
 import { Pausable } from "@openzeppelin/contracts/utils/Pausable.sol";
 import { ReentrancyGuard } from "@openzeppelin/contracts/utils/ReentrancyGuard.sol";
@@ -44,6 +45,8 @@ contract IntentEscrow is IIntentEscrow, Ownable2Step, Pausable, ReentrancyGuard 
     address public immutable PROOF_RECEIVER;
     uint256 public immutable OUTPUT_CHAIN_ID;
     address public immutable OUTPUT_TOKEN;
+    /// @notice Decimales del USDC de destino, declarados al desplegar. Se comprueban despues leyendo Base Sepolia.
+    uint8 public immutable OUTPUT_DECIMALS;
     address public immutable OUTPUT_SETTLER;
     address public immutable PROOF_SENDER;
     uint256 public immutable MIN_PER_ORDER;
@@ -68,10 +71,14 @@ contract IntentEscrow is IIntentEscrow, Ownable2Step, Pausable, ReentrancyGuard 
             revert InvalidConfig();
         }
 
+        // Mismos decimales en las dos redes: solo asi la misma cifra es la misma cantidad.
+        if (IERC20Metadata(c.inputToken).decimals() != c.outputDecimals) revert InvalidConfig();
+
         INPUT_TOKEN = c.inputToken;
         PROOF_RECEIVER = c.proofReceiver;
         OUTPUT_CHAIN_ID = c.outputChainId;
         OUTPUT_TOKEN = c.outputToken;
+        OUTPUT_DECIMALS = c.outputDecimals;
         OUTPUT_SETTLER = c.outputSettler;
         PROOF_SENDER = c.proofSender;
         MIN_PER_ORDER = c.minPerOrder;
@@ -96,6 +103,8 @@ contract IntentEscrow is IIntentEscrow, Ownable2Step, Pausable, ReentrancyGuard 
         if (amount < MIN_PER_ORDER) revert OrderTooSmall();
         if (amount > MAX_PER_ORDER) revert OrderTooLarge();
         if (totalLocked + amount > MAX_TOTAL_LOCKED) revert TotalLimitReached();
+        // La comision es 0. Con comision haria falta que el usuario viera las dos cantidades al firmar.
+        if (order.outputs[0].amount != amount) revert AmountMismatch();
 
         orderId = order.orderIdentifier();
         if (_orders[orderId].status != OrderStatus.None) revert InvalidOrderStatus();

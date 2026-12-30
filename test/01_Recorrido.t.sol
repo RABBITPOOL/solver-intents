@@ -129,4 +129,14 @@ contract RecorridoTest is BaseTest {
         assertEq(horaLeida, filledAt);
         assertTrue(escrow.isClaimable(leida, solverLeido, horaLeida));
     }
+
+    function testFuzz_cualquier_cantidad_sale_exacta(uint256 cantidad) public {
+        cantidad = bound(cantidad, 1e6, 10e6);
+        StandardOrder memory o = _order(1, cantidad, cantidad);
+        (, uint32 filledAt) = _listaParaCobrar(o);
+        escrow.claim(o, solver, filledAt);
+        assertEq(usdcS.balanceOf(solver), cantidad, "el solver cobra lo bloqueado");
+        assertEq(usdcB.balanceOf(user), cantidad, "el usuario recibe lo mismo que bloqueo");
+        assertEq(usdcS.balanceOf(address(escrow)), 0, "no queda ni una unidad suelta");
+    }
 }

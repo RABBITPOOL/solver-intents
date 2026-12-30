@@ -6,6 +6,7 @@ import { OutputSettlerSimple } from "oif/output/simple/OutputSettlerSimple.sol";
 import { IIntentEscrow } from "../../src/interfaces/IIntentEscrow.sol";
 import { ComprobarDespliegue } from "../ComprobarDespliegue.sol";
 import { IERC20Metadata } from "@openzeppelin/contracts/token/ERC20/extensions/IERC20Metadata.sol";
+import { console2 } from "forge-std/console2.sol";
 import { IRouterClient } from "ccip/interfaces/IRouterClient.sol";
 
 /// @notice Ensaya el despliegue en copias locales de las dos redes y lo comprueba igual que se hara con el real.
@@ -28,13 +29,16 @@ contract EnsayoDespliegueTest is ComprobarDespliegue {
         assertTrue(IRouterClient(r.routerSepolia).isChainSupported(SELECTOR_BASE_SEPOLIA));
         d.receptor = _desplegar(RECEIVER, abi.encode(r.routerSepolia, SELECTOR_BASE_SEPOLIA, ID_BASE_SEPOLIA, d.emisor));
         IIntentEscrow.Config memory c = IIntentEscrow.Config(
-            r.usdcSepolia, d.receptor, ID_BASE_SEPOLIA, r.usdcBase, d.contratoDeEntregas, d.emisor, 1e6, 10e6, 100e6
+            r.usdcSepolia, d.receptor, ID_BASE_SEPOLIA, r.usdcBase, 6, d.contratoDeEntregas, d.emisor, 1e6, 10e6, 100e6
         );
         d.escrow = _desplegar(ESCROW, abi.encode(c, d.walletDePausa));
 
         _comprobarEscrow(r, d);
         _comprobarReceptor(r, d);
+        console2.log("ENSAYO en copias locales: el escrow es de prueba, los dos USDC son los reales");
+        uint256 declarados = _comprobarDecimalesSepolia(r, d);
         vm.selectFork(base);
+        _comprobarDecimalesBase(r, declarados);
         _comprobarEmisor(r, d);
         _comprobarContratoDeEntregas(d);
     }

@@ -27,6 +27,7 @@ interface IIntentEscrow {
         address proofReceiver;
         uint256 outputChainId;
         address outputToken;
+        uint8 outputDecimals; // los declara quien despliega: desde Sepolia no se puede preguntar a Base Sepolia
         address outputSettler;
         address proofSender;
         uint256 minPerOrder;
@@ -38,6 +39,7 @@ interface IIntentEscrow {
     event OrderClaimed(bytes32 indexed orderId, address indexed solver, uint256 amount);
     event OrderRefunded(bytes32 indexed orderId, address indexed user, uint256 amount);
 
+    error AmountMismatch();
     error FillDeadlinePassed();
     error FillDeadlineTooSoon();
     error FilledTooLate();
@@ -77,6 +79,7 @@ interface IIntentEscrow {
     function PROOF_RECEIVER() external view returns (address);
     function OUTPUT_CHAIN_ID() external view returns (uint256);
     function OUTPUT_TOKEN() external view returns (address);
+    function OUTPUT_DECIMALS() external view returns (uint8);
     function OUTPUT_SETTLER() external view returns (address);
     function PROOF_SENDER() external view returns (address);
     function MIN_PER_ORDER() external view returns (uint256);

@@ -41,6 +41,7 @@ contract SepoliaRealTest is Despliegue {
                         proofReceiver,
                         84_532,
                         makeAddr("usdcBase"),
+                        6,
                         makeAddr("settler"),
                         makeAddr("sender"),
                         1e6,

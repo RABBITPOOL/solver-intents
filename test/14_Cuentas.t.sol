@@ -31,7 +31,8 @@ contract CuentasTest is BaseTest {
 
     function abrir(uint256 amount) external {
         vm.chainId(SEPOLIA);
-        StandardOrder memory o = _order(++nonce, bound(amount, 1e6, 10e6), OUT);
+        amount = bound(amount, 1e6, 10e6);
+        StandardOrder memory o = _order(++nonce, amount, amount);
         bytes memory firma = _sign(o, userKey);
         try escrow.lockOrder(o, firma) {
             orders.push(o);

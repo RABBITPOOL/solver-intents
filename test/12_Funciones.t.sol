@@ -44,6 +44,7 @@ contract FuncionesTest is BaseTest {
         assertEq(escrow.PROOF_RECEIVER(), address(receiver));
         assertEq(escrow.OUTPUT_CHAIN_ID(), BASE);
         assertEq(escrow.OUTPUT_TOKEN(), address(usdcB));
+        assertEq(escrow.OUTPUT_DECIMALS(), 6);
         assertEq(escrow.OUTPUT_SETTLER(), address(settler));
         assertEq(escrow.PROOF_SENDER(), address(sender));
         assertEq(escrow.MIN_PER_ORDER(), 1e6);

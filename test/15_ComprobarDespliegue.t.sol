@@ -15,7 +15,7 @@ contract ComprobarDespliegueTest is ComprobarDespliegue {
     address internal otro = makeAddr("direccion equivocada");
 
     function setUp() public {
-        r = Red(makeAddr("usdcS"), makeAddr("usdcB"), makeAddr("routerS"), makeAddr("routerB"));
+        r = Red(address(new MockUSDC(6)), address(new MockUSDC(6)), makeAddr("routerS"), makeAddr("routerB"));
         d.walletDePausa = makeAddr("wallet de pausa");
         d.contratoDeEntregas = address(new OutputSettlerSimple());
         d.emisor = _desplegar(SENDER, abi.encode(r.routerBase, SELECTOR_SEPOLIA, d.contratoDeEntregas));
@@ -25,7 +25,7 @@ contract ComprobarDespliegueTest is ComprobarDespliegue {
 
     function _config() private view returns (IIntentEscrow.Config memory) {
         return IIntentEscrow.Config(
-            r.usdcSepolia, d.receptor, 84_532, r.usdcBase, d.contratoDeEntregas, d.emisor, 1e6, 10e6, 100e6
+            r.usdcSepolia, d.receptor, 84_532, r.usdcBase, 6, d.contratoDeEntregas, d.emisor, 1e6, 10e6, 100e6
         );
     }
 
@@ -41,7 +41,9 @@ contract ComprobarDespliegueTest is ComprobarDespliegue {
         vm.chainId(ID_SEPOLIA);
         if (!soloReceptor) _comprobarEscrow(r, d);
         _comprobarReceptor(r, d);
+        uint256 declarados = _comprobarDecimalesSepolia(r, d);
         vm.chainId(ID_BASE_SEPOLIA);
+        _comprobarDecimalesBase(r, declarados);
         _comprobarEmisor(r, d);
         _comprobarContratoDeEntregas(d);
     }
@@ -108,7 +110,7 @@ contract ComprobarDespliegueTest is ComprobarDespliegue {
         for (uint256 i; i < datos.length; ++i) {
             d.receptor = receptorBueno;
             IIntentEscrow.Config memory c = _config();
-            if (i == 0) c.inputToken = otro;
+            if (i == 0) c.inputToken = address(new MockUSDC(6));
             // El constructor ya rechaza un receptor que no encaja. Aqui el receptor y el escrow encajan entre si, pero mal.
             if (i == 1) c.proofReceiver = _receptor(otro, ID_BASE_SEPOLIA, d.emisor);
             if (i == 2) {
@@ -172,5 +174,27 @@ contract ComprobarDespliegueTest is ComprobarDespliegue {
         // Mismo contrato con un byte de mas: los datos coinciden, el codigo no.
         vm.etch(bueno, abi.encodePacked(bueno.code, hex"00"));
         _detecta("codigo de escrow");
+    }
+
+    /// @dev Se declaran 6, pero el USDC de Base Sepolia tiene 18: el constructor no puede verlo, esta comprobacion si.
+    function test_detecta_decimales_declarados_en_falso() public {
+        r.usdcBase = address(new MockUSDC(18));
+        d.escrow = _escrow(_config(), d.walletDePausa);
+        _detecta("decimals() del USDC de Base Sepolia");
+    }
+
+    function test_detecta_decimales_distintos_en_el_usdc_de_sepolia() public {
+        // Un USDC de Sepolia con 18 solo se deja desplegar declarando 18.
+        r.usdcSepolia = address(new MockUSDC(18));
+        IIntentEscrow.Config memory c = _config();
+        c.outputDecimals = 18;
+        d.escrow = _escrow(c, d.walletDePausa);
+        _detecta("OUTPUT_DECIMALS");
+    }
+
+    function test_detecta_que_el_usdc_de_sepolia_cambie_de_decimales() public {
+        vm.mockCall(r.usdcSepolia, abi.encodeWithSignature("decimals()"), abi.encode(uint256(18)));
+        soloReceptor = true;
+        _detecta("decimals() del USDC de Sepolia");
     }
 }

@@ -121,6 +121,7 @@ abstract contract BaseTest is Despliegue {
             proofReceiver: address(receiver),
             outputChainId: BASE,
             outputToken: address(usdcB),
+            outputDecimals: usdcB.decimals(),
             outputSettler: address(settler),
             proofSender: address(sender),
             minPerOrder: 1e6,

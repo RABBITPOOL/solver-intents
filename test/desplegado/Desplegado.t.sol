@@ -43,6 +43,14 @@ contract DesplegadoTest is ComprobarDespliegue {
         _comprobarReceptor(_redReal(), _sepolia());
     }
 
+    /// @dev Obligatorio antes de la primera orden: sin este test en verde no se lanza ninguna.
+    function test_decimales_de_los_dos_usdc() public {
+        Direcciones memory d = _sepolia();
+        uint256 declarados = _comprobarDecimalesSepolia(_redReal(), d);
+        vm.createSelectFork("https://sepolia.base.org");
+        _comprobarDecimalesBase(_redReal(), declarados);
+    }
+
     function test_base_sepolia_emisor() public {
         Direcciones memory d = _baseSepolia();
         _comprobarEmisor(_redReal(), d);

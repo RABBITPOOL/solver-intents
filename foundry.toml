@@ -25,10 +25,12 @@ no_match_path = "test/{red,desplegado}/*"
 [profile.red]
 no_match_path = "test/nada/*"
 match_path = "test/red/*"
+verbosity = 2
 
 [profile.desplegado]
 no_match_path = "test/nada/*"
 match_path = "test/desplegado/*"
+verbosity = 2 # para que los decimales leidos queden en la salida
 
 [invariant]
 fail_on_revert = true

@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: MIT
 pragma solidity 0.8.39;
 
+import { IERC20Metadata } from "@openzeppelin/contracts/token/ERC20/extensions/IERC20Metadata.sol";
+import { console2 } from "forge-std/console2.sol";
 import { OutputSettlerSimple } from "oif/output/simple/OutputSettlerSimple.sol";
 
 import { IFillProofReceiver } from "../src/interfaces/IFillProofReceiver.sol";
@@ -56,6 +58,7 @@ abstract contract ComprobarDespliegue is Despliegue {
         _igual("PROOF_RECEIVER", d.receptor, e.PROOF_RECEIVER());
         _igual("OUTPUT_CHAIN_ID", ID_BASE_SEPOLIA, e.OUTPUT_CHAIN_ID());
         _igual("OUTPUT_TOKEN", r.usdcBase, e.OUTPUT_TOKEN());
+        _igual("OUTPUT_DECIMALS", 6, e.OUTPUT_DECIMALS());
         _igual("OUTPUT_SETTLER", d.contratoDeEntregas, e.OUTPUT_SETTLER());
         _igual("PROOF_SENDER", d.emisor, e.PROOF_SENDER());
         _igual("MIN_PER_ORDER", 1e6, e.MIN_PER_ORDER());
@@ -70,6 +73,7 @@ abstract contract ComprobarDespliegue is Despliegue {
             proofReceiver: d.receptor,
             outputChainId: ID_BASE_SEPOLIA,
             outputToken: r.usdcBase,
+            outputDecimals: 6,
             outputSettler: d.contratoDeEntregas,
             proofSender: d.emisor,
             minPerOrder: 1e6,
@@ -110,6 +114,30 @@ abstract contract ComprobarDespliegue is Despliegue {
         _igual("red", ID_BASE_SEPOLIA, block.chainid);
         _hayContrato("contrato de entregas", d.contratoDeEntregas);
         _mismoCodigo("contrato de entregas", address(new OutputSettlerSimple()), d.contratoDeEntregas);
+    }
+
+    // ------------------------------------------------------------------ Decimales
+
+    /// @dev Lee los decimales del USDC de Sepolia y los compara con los declarados en el escrow. Devuelve los declarados,
+    /// para compararlos despues con los del USDC de Base Sepolia.
+    function _comprobarDecimalesSepolia(Red memory r, Direcciones memory d) internal view returns (uint256 declarados) {
+        _igual("red", ID_SEPOLIA, block.chainid);
+        _hayContrato("escrow", d.escrow);
+        declarados = IIntentEscrow(d.escrow).OUTPUT_DECIMALS();
+        console2.log("OUTPUT_DECIMALS() declarados en el escrow:", declarados);
+        _comprobarDecimales("decimals() del USDC de Sepolia", r.usdcSepolia, declarados);
+    }
+
+    function _comprobarDecimalesBase(Red memory r, uint256 declarados) internal view {
+        _igual("red", ID_BASE_SEPOLIA, block.chainid);
+        _comprobarDecimales("decimals() del USDC de Base Sepolia", r.usdcBase, declarados);
+    }
+
+    function _comprobarDecimales(string memory dato, address usdc, uint256 declarados) private view {
+        _hayContrato(dato, usdc);
+        uint256 leidos = IERC20Metadata(usdc).decimals();
+        console2.log(string.concat(dato, " (", vm.toString(usdc), "):"), leidos);
+        _igual(dato, declarados, leidos);
     }
 
     // ------------------------------------------------------------------ Comparar
