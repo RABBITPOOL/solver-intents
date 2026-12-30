@@ -17,11 +17,22 @@ contract PlazosTest is BaseTest {
         _lockFalla(o, IIntentEscrow.FillDeadlinePassed.selector);
     }
 
-    function test_minimo_una_hora_entre_la_entrega_y_la_devolucion() public {
+    /// @dev Quien guarde una firma no puede usarla en el ultimo segundo, cuando ya no da tiempo a entregar.
+    function test_plazo_de_entrega_minimo_cinco_minutos() public {
         StandardOrder memory o = _order(1);
-        o.expires = o.fillDeadline + 1 hours - 1;
+        o.fillDeadline = uint32(vm.getBlockTimestamp() + 5 minutes - 1);
+        _lockFalla(o, IIntentEscrow.FillDeadlineTooSoon.selector);
+        o.fillDeadline = uint32(vm.getBlockTimestamp() + 1);
+        _lockFalla(o, IIntentEscrow.FillDeadlineTooSoon.selector);
+        o.fillDeadline = uint32(vm.getBlockTimestamp() + 5 minutes);
+        _lock(o);
+    }
+
+    function test_minimo_dos_horas_entre_la_entrega_y_la_devolucion() public {
+        StandardOrder memory o = _order(1);
+        o.expires = o.fillDeadline + 2 hours - 1;
         _lockFalla(o, IIntentEscrow.ProofWindowTooShort.selector);
-        o.expires = o.fillDeadline + 1 hours;
+        o.expires = o.fillDeadline + 2 hours;
         _lock(o);
     }
 
@@ -42,10 +53,10 @@ contract PlazosTest is BaseTest {
         _lockFalla(o, IIntentEscrow.ProofWindowTooShort.selector);
     }
 
-    function testFuzz_la_devolucion_nunca_queda_a_menos_de_una_hora(uint32 entrega, uint32 devolucion) public {
+    function testFuzz_la_devolucion_nunca_queda_a_menos_de_dos_horas(uint32 entrega, uint32 devolucion) public {
         StandardOrder memory o = _order(1);
-        o.fillDeadline = uint32(bound(entrega, vm.getBlockTimestamp() + 1, type(uint32).max));
-        o.expires = uint32(bound(devolucion, 0, _menor(uint256(o.fillDeadline) + 1 hours - 1, type(uint32).max)));
+        o.fillDeadline = uint32(bound(entrega, vm.getBlockTimestamp() + 5 minutes, type(uint32).max));
+        o.expires = uint32(bound(devolucion, 0, _menor(uint256(o.fillDeadline) + 2 hours - 1, type(uint32).max)));
         _lockFalla(o, IIntentEscrow.ProofWindowTooShort.selector);
     }
 

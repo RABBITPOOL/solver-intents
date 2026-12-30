@@ -88,6 +88,8 @@ contract AccesosTest is BaseTest {
         bytes memory firma = _sign(_order(1), userKey);
         StandardOrder memory o = _order(1);
         o.outputs[0].recipient = _id(stranger);
+        _lockFalla(o, IIntentEscrow.UnsupportedOrder.selector); // ni siquiera se llega a mirar la firma
+        o.user = stranger;
         _firmaFalla(o, firma);
         o = _order(1);
         o.outputs[0].amount = 1;

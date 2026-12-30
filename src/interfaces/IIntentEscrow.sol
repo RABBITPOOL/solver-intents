@@ -39,6 +39,7 @@ interface IIntentEscrow {
     event OrderRefunded(bytes32 indexed orderId, address indexed user, uint256 amount);
 
     error FillDeadlinePassed();
+    error FillDeadlineTooSoon();
     error FilledTooLate();
     error InvalidConfig();
     error InvalidOrderStatus();

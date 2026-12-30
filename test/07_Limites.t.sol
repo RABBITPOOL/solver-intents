@@ -146,4 +146,36 @@ contract LimitesTest is BaseTest {
         c.maxTotalLocked = c.maxPerOrder - 1;
         _noSeDespliega(c);
     }
+
+    /// @dev Si pudiera ser otro, el destinatario se enviaria USDC a si mismo, OIF lo daria por entrega y cobraria sin que
+    /// llegara dinero nuevo.
+    function test_destinatario_debe_ser_el_usuario() public {
+        StandardOrder memory o = _order(1);
+        o.outputs[0].recipient = _id(stranger);
+        _rechaza(o);
+        o.outputs[0].recipient = _id(solver);
+        _rechaza(o);
+        // La direccion del usuario con datos de mas delante tampoco vale.
+        o.outputs[0].recipient = bytes32(uint256(uint160(user)) | (1 << 160));
+        _rechaza(o);
+        o.outputs[0].recipient = _id(user);
+        _lock(o);
+    }
+
+    /// @dev Con piezas que no encajan, el escrow aceptaria ordenes cuya entrega nunca se podria probar.
+    function test_no_se_despliega_si_el_receptor_no_encaja() public {
+        IIntentEscrow.Config memory c = _config();
+        c.proofReceiver = _desplegar(RECEIVER, abi.encode(address(routerS), BASE_SELECTOR, BASE, stranger));
+        _noSeDespliega(c); // el receptor escucha a otro emisor
+        c = _config();
+        c.proofReceiver = _desplegar(RECEIVER, abi.encode(address(routerS), BASE_SELECTOR, 8453, address(sender)));
+        _noSeDespliega(c); // el receptor escucha a otra red
+        c = _config();
+        c.proofSender = stranger;
+        _noSeDespliega(c);
+        c = _config();
+        c.outputChainId = 8453;
+        _noSeDespliega(c);
+        _desplegar(ESCROW, abi.encode(_config(), guardian));
+    }
 }

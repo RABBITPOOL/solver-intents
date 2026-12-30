@@ -61,7 +61,7 @@ abstract contract ComprobarDespliegue is Despliegue {
         _igual("MIN_PER_ORDER", 1e6, e.MIN_PER_ORDER());
         _igual("MAX_PER_ORDER", 10e6, e.MAX_PER_ORDER());
         _igual("MAX_TOTAL_LOCKED", 100e6, e.MAX_TOTAL_LOCKED());
-        _igual("MIN_PROOF_WINDOW", 1 hours, e.MIN_PROOF_WINDOW());
+        _igual("MIN_PROOF_WINDOW", 2 hours, e.MIN_PROOF_WINDOW());
         _igual("MAX_LOCK", 6 hours, e.MAX_LOCK());
         _igual("en pausa", 0, e.paused() ? 1 : 0);
 

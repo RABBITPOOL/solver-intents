@@ -11,6 +11,7 @@ import { MockUSDC } from "./mocks/Tokens.sol";
 contract ComprobarDespliegueTest is ComprobarDespliegue {
     Red internal r;
     Direcciones internal d;
+    bool internal soloReceptor;
     address internal otro = makeAddr("direccion equivocada");
 
     function setUp() public {
@@ -32,9 +33,13 @@ contract ComprobarDespliegueTest is ComprobarDespliegue {
         return _desplegar(ESCROW, abi.encode(c, pausa));
     }
 
+    function _receptor(address router, uint256 red, address emisor) private returns (address) {
+        return _desplegar(RECEIVER, abi.encode(router, SELECTOR_BASE_SEPOLIA, red, emisor));
+    }
+
     function todo() external {
         vm.chainId(ID_SEPOLIA);
-        _comprobarEscrow(r, d);
+        if (!soloReceptor) _comprobarEscrow(r, d);
         _comprobarReceptor(r, d);
         vm.chainId(ID_BASE_SEPOLIA);
         _comprobarEmisor(r, d);
@@ -89,7 +94,7 @@ contract ComprobarDespliegueTest is ComprobarDespliegue {
     }
 
     function test_detecta_cada_dato_equivocado_del_escrow() public {
-        address bueno = d.escrow;
+        address receptorBueno = d.receptor;
         string[8] memory datos = [
             "INPUT_TOKEN",
             "PROOF_RECEIVER",
@@ -101,13 +106,20 @@ contract ComprobarDespliegueTest is ComprobarDespliegue {
             "MAX_TOTAL_LOCKED"
         ];
         for (uint256 i; i < datos.length; ++i) {
-            d.escrow = bueno;
+            d.receptor = receptorBueno;
             IIntentEscrow.Config memory c = _config();
             if (i == 0) c.inputToken = otro;
-            if (i == 1) c.proofReceiver = otro;
-            if (i == 2) c.outputChainId = 8453; // Base de verdad, no la de pruebas
+            // El constructor ya rechaza un receptor que no encaja. Aqui el receptor y el escrow encajan entre si, pero mal.
+            if (i == 1) c.proofReceiver = _receptor(otro, ID_BASE_SEPOLIA, d.emisor);
+            if (i == 2) {
+                c.outputChainId = 8453; // Base de verdad, no la de pruebas
+                d.receptor = c.proofReceiver = _receptor(r.routerSepolia, 8453, d.emisor);
+            }
             if (i == 3) c.outputToken = otro;
-            if (i == 4) c.proofSender = otro;
+            if (i == 4) {
+                c.proofSender = otro;
+                d.receptor = c.proofReceiver = _receptor(r.routerSepolia, ID_BASE_SEPOLIA, otro);
+            }
             if (i == 5) c.minPerOrder = 1;
             if (i == 6) c.maxPerOrder = 100e6;
             if (i == 7) c.maxTotalLocked = 1000e6;
@@ -119,6 +131,7 @@ contract ComprobarDespliegueTest is ComprobarDespliegue {
     function test_detecta_cada_dato_equivocado_del_receptor() public {
         string[4] memory datos =
             ["receptor.getRouter", "receptor.SOURCE_SELECTOR", "receptor.SOURCE_CHAIN_ID", "receptor.PROOF_SENDER"];
+        soloReceptor = true; // el escrow ya no se deja desplegar con un receptor equivocado
         for (uint256 i; i < 4; ++i) {
             d.receptor = _desplegar(
                 RECEIVER,
@@ -129,7 +142,6 @@ contract ComprobarDespliegueTest is ComprobarDespliegue {
                     i == 3 ? otro : d.emisor
                 )
             );
-            d.escrow = _escrow(_config(), d.walletDePausa);
             _detecta(datos[i]);
         }
     }

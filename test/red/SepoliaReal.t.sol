@@ -31,7 +31,7 @@ contract SepoliaRealTest is Despliegue {
     }
 
     function test_firma_y_devolucion_con_el_usdc_real() public {
-        address proofReceiver = makeAddr("receiver");
+        address proofReceiver = _desplegar(RECEIVER, abi.encode(ROUTER, BASE_SELECTOR, 84_532, makeAddr("sender")));
         IIntentEscrow escrow = IIntentEscrow(
             _desplegar(
                 ESCROW,

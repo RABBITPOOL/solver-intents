@@ -32,9 +32,12 @@ contract IntentEscrow is IIntentEscrow, Ownable2Step, Pausable, ReentrancyGuard 
     using StandardOrderType for StandardOrder;
 
     /// @notice Tiempo minimo entre el fin de la entrega y la devolucion, para que la prueba pueda llegar.
-    uint256 public constant MIN_PROOF_WINDOW = 1 hours;
+    uint256 public constant MIN_PROOF_WINDOW = 2 hours;
     /// @notice Tiempo maximo que una orden puede tener el dinero bloqueado antes de poder devolverlo.
     uint256 public constant MAX_LOCK = 6 hours;
+
+    /// @dev Tiempo minimo que debe quedar para entregar al bloquear una orden.
+    uint256 private constant MIN_FILL_WINDOW = 5 minutes;
 
     // Nada de esto se puede cambiar despues de desplegar.
     address public immutable INPUT_TOKEN;
@@ -58,6 +61,12 @@ contract IntentEscrow is IIntentEscrow, Ownable2Step, Pausable, ReentrancyGuard 
                 || c.outputToken == address(0) || c.outputSettler == address(0) || c.proofSender == address(0)
                 || c.minPerOrder == 0 || c.maxPerOrder < c.minPerOrder || c.maxTotalLocked < c.maxPerOrder
         ) revert InvalidConfig();
+
+        // El receptor tiene que escuchar al mismo emisor y a la misma red. Si no, ninguna entrega se podria probar.
+        IFillProofReceiver receiver = IFillProofReceiver(c.proofReceiver);
+        if (receiver.PROOF_SENDER() != c.proofSender || receiver.SOURCE_CHAIN_ID() != c.outputChainId) {
+            revert InvalidConfig();
+        }
 
         INPUT_TOKEN = c.inputToken;
         PROOF_RECEIVER = c.proofReceiver;
@@ -202,23 +211,25 @@ contract IntentEscrow is IIntentEscrow, Ownable2Step, Pausable, ReentrancyGuard 
 
     // ------------------------------------------------------------------ Interno
 
-    /// @dev Solo se acepta una ruta: el USDC de esta red hacia el USDC de la red de destino, con nuestros contratos.
+    /// @dev Solo se acepta una ruta: el USDC de esta red hacia el USDC de la red de destino, con nuestros contratos y
+    /// hacia el propio usuario. Si el destinatario fuera otro, podria enviarse USDC a si mismo y cobrar la orden.
     function _validateRoute(StandardOrder calldata order) private view {
         if (order.inputs.length != 1 || order.outputs.length != 1) revert UnsupportedOrder();
         MandateOutput calldata output = order.outputs[0];
-        uint256 recipient = uint256(output.recipient);
         if (
             order.originChainId != block.chainid || order.inputs[0][0] != uint256(uint160(INPUT_TOKEN))
                 || order.inputOracle != PROOF_RECEIVER || output.chainId != OUTPUT_CHAIN_ID
                 || output.token != OUTPUT_TOKEN.toIdentifier() || output.settler != OUTPUT_SETTLER.toIdentifier()
-                || output.oracle != PROOF_SENDER.toIdentifier() || output.amount == 0 || recipient == 0
-                || recipient >> 160 != 0 || output.callbackData.length != 0 || output.context.length != 0
+                || output.oracle != PROOF_SENDER.toIdentifier() || output.amount == 0
+                || output.recipient != order.user.toIdentifier() || output.callbackData.length != 0
+                || output.context.length != 0
         ) revert UnsupportedOrder();
     }
 
     /// @dev Se comprueba el orden de los plazos antes de restarlos: asi la resta no puede fallar con un panic (0x11).
     function _validateDeadlines(StandardOrder calldata order) private view {
         if (block.timestamp >= order.fillDeadline) revert FillDeadlinePassed();
+        if (order.fillDeadline < block.timestamp + MIN_FILL_WINDOW) revert FillDeadlineTooSoon();
         if (order.expires < order.fillDeadline || order.expires - order.fillDeadline < MIN_PROOF_WINDOW) {
             revert ProofWindowTooShort();
         }

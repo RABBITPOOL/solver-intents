@@ -49,7 +49,7 @@ contract FuncionesTest is BaseTest {
         assertEq(escrow.MIN_PER_ORDER(), 1e6);
         assertEq(escrow.MAX_PER_ORDER(), 10e6);
         assertEq(escrow.MAX_TOTAL_LOCKED(), 100e6);
-        assertEq(escrow.MIN_PROOF_WINDOW(), 3600);
+        assertEq(escrow.MIN_PROOF_WINDOW(), 7200, "2 horas en segundos");
         assertEq(escrow.MAX_LOCK(), 21_600, "6 horas en segundos");
         assertEq(escrow.owner(), guardian);
         assertFalse(escrow.paused());
