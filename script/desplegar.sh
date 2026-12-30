@@ -185,7 +185,8 @@ paso() { # numero campo red rpc explorador
     mkdir -p "$FOUNDRY_BROADCAST"
     [ -d cache/Desplegar.s.sol ] && { mv cache/Desplegar.s.sol "$FOUNDRY_BROADCAST/anterior" || parar "no puedo apartar los datos del intento anterior."; }
     echo "$campo $direccion $nonce $h" > "$EN_CURSO"
-    forge script "$PROGRAMA" --rpc-url "$rpc" --sender "$WALLET" "${FIRMA[@]}" "${PRECIO[@]}" --timeout 120 --broadcast --sig "crear(string)" "$campo"
+    echo "Si pasan 5 minutos sin avanzar, pulsa Ctrl+C y ejecuta lo mismo: no se crean dos contratos."
+    forge script "$PROGRAMA" --rpc-url "$rpc" --sender "$WALLET" "${FIRMA[@]}" "${PRECIO[@]}" --broadcast --sig "crear(string)" "$campo"
     h="$(ultimo_envio "$campo")"
     if [ -n "$h" ]; then
         echo "$campo $direccion $nonce $h" > "$EN_CURSO"
