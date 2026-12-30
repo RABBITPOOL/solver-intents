@@ -25,9 +25,7 @@ contract DemoTest is BaseTest {
         _saldos("0. Antes de empezar");
 
         StandardOrder memory o = _order(1);
-        bytes memory firma = _sign(o, userKey);
-        escrow.openFor(o, firma);
-        bytes32 id = escrow.orderIdentifier(o);
+        bytes32 id = _lock(o);
         _saldos("1. El usuario firma y sus 10 USDC quedan guardados en el contrato");
 
         uint32 filledAt = _fill(o, id, solver);
@@ -38,7 +36,7 @@ contract DemoTest is BaseTest {
         console.log("");
         console.log("3. La prueba de la entrega llega a Sepolia (en la demo se saltan 20 minutos)");
 
-        escrow.finalise(o, _id(solver), filledAt);
+        escrow.claim(o, solver, filledAt);
         _saldos("4. El solver cobra los 10 USDC guardados");
         assertEq(_u(solver), 10);
     }
@@ -46,11 +44,11 @@ contract DemoTest is BaseTest {
     function test_demo_2_nadie_entrega_y_el_usuario_recupera_su_dinero() public {
         console.log("ORDEN: la misma, pero con el solver apagado");
         StandardOrder memory o = _order(2);
-        escrow.openFor(o, _sign(o, userKey));
+        bytes32 id = _lock(o);
         _saldos("1. El usuario firma y sus 10 USDC quedan guardados en el contrato");
 
         vm.warp(uint256(o.expires) + 1);
-        escrow.refund(o);
+        escrow.refund(id);
         _saldos("2. Pasan 3 horas sin entrega y se lanza la devolucion");
         assertEq(_u(user), 1000);
     }

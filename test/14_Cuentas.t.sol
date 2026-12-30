@@ -2,11 +2,10 @@
 pragma solidity 0.8.39;
 
 import { StandardOrder } from "oif/input/types/StandardOrderType.sol";
-import { IntentEscrow } from "../src/IntentEscrow.sol";
 import { BaseTest } from "./Base.t.sol";
 
 /// @notice Lanza operaciones al azar y comprueba que las cuentas del deposito siempre cuadran.
-contract InvariantesTest is BaseTest {
+contract CuentasTest is BaseTest {
     StandardOrder[] internal orders;
     mapping(uint256 => uint32) internal filledAt;
     mapping(uint256 => bool) internal proven;
@@ -32,9 +31,9 @@ contract InvariantesTest is BaseTest {
 
     function abrir(uint256 amount) external {
         vm.chainId(SEPOLIA);
-        StandardOrder memory o = _order(++nonce, bound(amount, 1, 10e6), OUT);
-        vm.prank(user);
-        try escrow.open(o) {
+        StandardOrder memory o = _order(++nonce, bound(amount, 1e6, 10e6), OUT);
+        bytes memory firma = _sign(o, userKey);
+        try escrow.lockOrder(o, firma) {
             orders.push(o);
             opened += o.inputs[0][1];
         } catch { }
@@ -65,12 +64,12 @@ contract InvariantesTest is BaseTest {
         StandardOrder memory o = orders[i];
         vm.chainId(SEPOLIA);
         if (cobrar) {
-            try escrow.finalise(o, _id(solver), filledAt[i]) {
+            try escrow.claim(o, solver, filledAt[i]) {
                 assertTrue(proven[i], "cobro sin prueba");
                 claimed += o.inputs[0][1];
             } catch { }
         } else {
-            try escrow.refund(o) {
+            try escrow.refund(escrow.orderIdentifier(o)) {
                 assertGt(vm.getBlockTimestamp(), o.expires);
                 refunded += o.inputs[0][1];
             } catch { }

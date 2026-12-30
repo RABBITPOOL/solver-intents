@@ -45,13 +45,13 @@ contract MockUSDC is ERC20 {
         bytes32 nonce,
         bytes calldata signature
     ) external {
-        require(to == msg.sender, "caller must be the payee");
-        require(block.timestamp > validAfter, "not yet valid");
-        require(block.timestamp < validBefore, "expired");
-        require(!authorizationState[from][nonce], "used");
+        require(to == msg.sender, "FiatTokenV2: caller must be the payee");
+        require(block.timestamp > validAfter, "FiatTokenV2: authorization is not yet valid");
+        require(block.timestamp < validBefore, "FiatTokenV2: authorization is expired");
+        require(!authorizationState[from][nonce], "FiatTokenV2: authorization is used or canceled");
         bytes32 structHash = keccak256(abi.encode(RECEIVE_TYPEHASH, from, to, value, validAfter, validBefore, nonce));
         bytes32 digest = keccak256(abi.encodePacked("\x19\x01", DOMAIN_SEPARATOR(), structHash));
-        require(SignatureChecker.isValidSignatureNow(from, digest, signature), "invalid signature");
+        require(SignatureChecker.isValidSignatureNow(from, digest, signature), "FiatTokenV2: invalid signature");
         authorizationState[from][nonce] = true;
         _transfer(from, to, value);
     }
@@ -89,5 +89,19 @@ contract ReentrantToken is MockUSDC(6) {
             attempted = true;
             (succeeded,) = target.call(payload);
         }
+    }
+}
+
+/// @notice Token que puede bloquear cuentas, como hace Circle con el USDC.
+contract BlocklistToken is MockUSDC(6) {
+    mapping(address => bool) public blocked;
+
+    function setBlocked(address account, bool value) external {
+        blocked[account] = value;
+    }
+
+    function _update(address from, address to, uint256 value) internal override {
+        require(!blocked[from] && !blocked[to], "Blacklistable: account is blacklisted");
+        super._update(from, to, value);
     }
 }
