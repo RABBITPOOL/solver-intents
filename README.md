@@ -81,6 +81,8 @@ Todos los comandos se pegan en Git Bash, dentro de la carpeta del proyecto.
 
 **Desplegar**
 
+Se despliega desde una carpeta aparte, con el commit exacto que revisó el auditor: `despliegue/LISTA.md`, parte B.
+
 - `bash script/desplegar.sh --avisos 0xDireccion solver-deployer`: prueba el "si" y la contraseña en tu terminal, sin enviar nada.
 - `bash script/desplegar.sh --simular 0xDireccion`: ensaya los cuatro contratos sin preguntar ni enviar nada.
 - `bash script/desplegar.sh 0xDireccion solver-deployer`: despliega, preguntando antes de cada contrato.
