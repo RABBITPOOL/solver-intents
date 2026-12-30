@@ -101,6 +101,15 @@ anotar() { # campo direccion rpc
     echo "Comprobado y anotado: $1 = $2"
 }
 
+# Identificador de la ultima transaccion enviada en ese paso, segun lo que guarda Foundry.
+ultimo_envio() {
+    local i t
+    for i in $(ls -d "broadcast/$1-"* 2> /dev/null | sort -r); do
+        t="$(cat "$i"/Desplegar.s.sol/*/crear-latest.json 2> /dev/null | grep -o '"hash": *"0x[0-9a-f]\{64\}"' | head -1 | grep -o '0x[0-9a-f]*')"
+        [ -n "$t" ] && { echo "$t"; return; }
+    done
+}
+
 # Precio para sustituir una transaccion atascada: el doble que ella y el triple que el precio de ahora.
 precio_para_sustituir() { # rpc hash
     local ahora antes propina
@@ -127,6 +136,7 @@ paso() { # numero campo red rpc explorador
     fi
     c="" d="" x="" h=""
     [ -f "$EN_CURSO" ] && read -r c d x h < "$EN_CURSO"
+    [ "$c" = "$campo" ] && h="$(ultimo_envio "$campo")" # tambien si se cerro la ventana antes de apuntarlo
     if [ "$c" = "$campo" ] && hay_contrato "$d" "$rpc"; then
         echo "La ultima vez se corto despues de enviarlo. Ya esta creado."
         anotar "$campo" "$d" "$rpc"
@@ -164,8 +174,8 @@ paso() { # numero campo red rpc explorador
     mkdir -p "$FOUNDRY_BROADCAST"
     [ -d cache/Desplegar.s.sol ] && { mv cache/Desplegar.s.sol "$FOUNDRY_BROADCAST/anterior" || parar "no puedo apartar los datos del intento anterior."; }
     echo "$campo $direccion $nonce $h" > "$EN_CURSO"
-    forge script "$PROGRAMA" --rpc-url "$rpc" --sender "$WALLET" "${FIRMA[@]}" "${PRECIO[@]}" --broadcast --sig "crear(string)" "$campo"
-    h="$(cat "$FOUNDRY_BROADCAST"/*/*/crear-latest.json 2> /dev/null | grep -o '"hash": *"0x[0-9a-f]\{64\}"' | head -1 | grep -o '0x[0-9a-f]*')"
+    forge script "$PROGRAMA" --rpc-url "$rpc" --sender "$WALLET" "${FIRMA[@]}" "${PRECIO[@]}" --timeout 120 --broadcast --sig "crear(string)" "$campo"
+    h="$(ultimo_envio "$campo")"
     if [ -n "$h" ]; then
         echo "$campo $direccion $nonce $h" > "$EN_CURSO"
         echo "Transaccion: $web/tx/$h"
