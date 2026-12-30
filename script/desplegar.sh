@@ -1,57 +1,72 @@
 #!/usr/bin/env bash
-# Crea los cuatro contratos en las redes de prueba, de uno en uno. Lo ejecuta Daniel en Git Bash:
-#   bash script/desplegar.sh <direccion de la wallet de despliegue> <nombre de su cuenta en Foundry>
-# Para ensayarlo sin enviar nada, con --simular delante de la direccion.
+# Crea los cuatro contratos en las redes de prueba, de uno en uno. Lo ejecuta Daniel en su terminal:
+#   bash script/desplegar.sh --simular  0xDireccion            ensaya todo sin preguntar ni enviar nada
+#   bash script/desplegar.sh --avisos   0xDireccion cuenta     prueba el "si" y la contrasena, sin enviar nada
+#   bash script/desplegar.sh            0xDireccion cuenta     despliega
+#   bash script/desplegar.sh --acelerar 0xDireccion cuenta     sustituye una transaccion atascada y sigue
 # La contrasena la pide Foundry en la terminal: este programa no la lee ni la guarda.
 # Si se corta, se ejecuta otra vez igual: comprueba lo que ya esta creado y sigue por donde iba.
 . "$(dirname "$0")/comun.sh"
 export FOUNDRY_PROFILE=despliegue
-SIMULAR=no
-if [ "$1" = --simular ]; then SIMULAR=si; shift; fi
+
+MODO=desplegar
+case "$1" in --simular | --avisos | --acelerar) MODO="${1#--}"; shift ;; esac
 WALLET="$1"
 CUENTA="$2"
 EN_CURSO="${DIRECCIONES%.json}.en-curso"
 PROGRAMA=script/Desplegar.s.sol:Desplegar
 
-if [ "$ENSAYO" = si ]; then
-    # Solo vale en copias locales: no firma con ninguna clave.
-    case "$RPC_SEPOLIA $RPC_BASE_SEPOLIA" in
-        "http://127.0.0.1:"*" http://127.0.0.1:"*) FIRMA=(--unlocked) ;;
-        *) echo "El ensayo solo funciona en este ordenador."; exit 1 ;;
-    esac
-    echo "ENSAYO en copias locales. No se envia nada a las redes de prueba."
-else
-    [ -n "$CUENTA" ] || { echo "Uso: bash script/desplegar.sh 0xTuWallet nombre-de-la-cuenta"; exit 1; }
-    FIRMA=(--account "$CUENTA")
+parar() { echo; echo "PARADO: $1"; exit 1; }
+minusculas() { echo "$1" | tr 'A-F' 'a-f'; }
+
+# Solo "si" sigue adelante. En Windows la respuesta puede llegar con un retorno de carro al final: se quita.
+preguntar() {
+    local ok
+    read -r -p "$1" ok || ok=""
+    ok="${ok%$'\r'}"
+    [ "$ok" = si ] || [ "$ok" = "sí" ]
+}
+
+pedir_contrasena() { # Comprueba que la cuenta es la de esa direccion. No envia nada.
+    local leida
+    echo "Te pide la contrasena de $CUENTA. Mientras escribes no se ve nada, es normal."
+    cast wallet address --account "$CUENTA" > "$EN_CURSO.txt" || { rm -f "$EN_CURSO.txt"; parar "no se ha podido abrir la cuenta $CUENTA."; }
+    leida="$(grep -o '0x[0-9a-fA-F]\{40\}' "$EN_CURSO.txt" | tail -1)"
+    rm -f "$EN_CURSO.txt"
+    [ "$(minusculas "$leida")" = "$(minusculas "$WALLET")" ] || parar "$CUENTA es la cuenta $leida, no $WALLET."
+    echo "Contrasena correcta: $CUENTA es $WALLET"
+}
+
+cast to-check-sum-address "$WALLET" > /dev/null 2>&1 || parar "falta la direccion de la wallet de despliegue, o esta mal escrita."
+[ "$MODO" = simular ] || [ "$ENSAYO" = si ] || [ -n "$CUENTA" ] || parar "falta el nombre de la cuenta de Foundry."
+
+if [ "$MODO" = avisos ]; then
+    echo "PRUEBA DE LOS AVISOS. No se envia nada."
+    preguntar "Escribe si y pulsa Intro: " || parar "no me ha llegado un si."
+    echo "Primer si recibido."
+    pedir_contrasena
+    preguntar "Escribe si otra vez y pulsa Intro: " || parar "no me ha llegado el segundo si."
+    echo "LOS AVISOS FUNCIONAN en esta terminal. No se ha enviado nada."
+    exit 0
 fi
 
-parar() { echo; echo "PARADO: $1"; exit 1; }
-
-cast to-check-sum-address "$WALLET" > /dev/null 2>&1 || parar "la direccion no esta bien escrita: $WALLET"
 codigo_aprobado || exit 1
+echo "Version de Foundry: $(forge --version | head -1)"
 [ "$(cast chain-id --rpc-url "$RPC_BASE_SEPOLIA")" = 84532 ] || parar "no puedo leer Base Sepolia."
 [ "$(cast chain-id --rpc-url "$RPC_SEPOLIA")" = 11155111 ] || parar "no puedo leer Sepolia."
 forge build > /dev/null || parar "los contratos no compilan."
 
 echo
-forge script "$PROGRAMA" --sig "walletDePausa(address)" "$WALLET" 2>&1 | grep -E "Wallet de pausa|Error|Falta|distintas" 
-[ "${PIPESTATUS[0]}" = 0 ] || parar "revisa walletDePausa en $DIRECCIONES. La escribes tu, a mano."
-echo "Wallet de despliegue:          $WALLET"
-echo "Saldo en Base Sepolia: $(cast balance "$WALLET" --ether --rpc-url "$RPC_BASE_SEPOLIA") ETH de prueba"
-echo "Saldo en Sepolia:      $(cast balance "$WALLET" --ether --rpc-url "$RPC_SEPOLIA") ETH de prueba"
+forge script "$PROGRAMA" --sig "walletDePausa(address)" "$WALLET" > "$EN_CURSO.txt" 2>&1 ||
+    { grep "^Error" "$EN_CURSO.txt"; rm -f "$EN_CURSO.txt"; parar "revisa walletDePausa en $DIRECCIONES. La escribes tu, a mano."; }
+grep "Wallet de pausa" "$EN_CURSO.txt"
+rm -f "$EN_CURSO.txt"
+echo "  Wallet de despliegue:          $WALLET"
+echo "  Saldo en Base Sepolia: $(cast balance "$WALLET" --ether --rpc-url "$RPC_BASE_SEPOLIA") ETH de prueba"
+echo "  Saldo en Sepolia:      $(cast balance "$WALLET" --ether --rpc-url "$RPC_SEPOLIA") ETH de prueba"
 
-# Pide la contrasena y comprueba que esa cuenta es la de esa direccion. No envia nada.
-if [ "$ENSAYO" != si ]; then
-    echo
-    echo "Te pide la contrasena de $CUENTA. Mientras escribes no se ve nada, es normal."
-    cast wallet address --account "$CUENTA" > "$EN_CURSO.txt" || { rm -f "$EN_CURSO.txt"; parar "no se ha podido abrir la cuenta $CUENTA."; }
-    leida="$(grep -o '0x[0-9a-fA-F]\{40\}' "$EN_CURSO.txt" | tail -1 | tr 'A-F' 'a-f')"
-    rm -f "$EN_CURSO.txt"
-    [ "$leida" = "$(echo "$WALLET" | tr 'A-F' 'a-f')" ] || parar "$CUENTA es la cuenta $leida, no $WALLET."
-    echo "Contrasena correcta: $CUENTA es $WALLET"
-fi
-
-if [ "$SIMULAR" = si ]; then
+if [ "$MODO" = simular ]; then
+    # Aqui no hay cuenta, ni contrasena, ni --broadcast: no puede salir ninguna transaccion.
     ORIGINAL="$DIRECCIONES"
     export DIRECCIONES=despliegue/ensayo-simulacion.json
     printf '{"walletDePausa":"%s","contratoDeEntregas":"","emisor":"","receptor":"","escrow":""}\n' "$(campo walletDePausa "$ORIGINAL")" > "$DIRECCIONES"
@@ -64,7 +79,20 @@ if [ "$SIMULAR" = si ]; then
     exit 0
 fi
 
-hay_contrato() { local c; c="$(cast code "$1" --rpc-url "$2")" || return 2; [ "$c" != 0x ]; }
+if [ "$ENSAYO" = si ]; then
+    # Solo vale en copias locales: no firma con ninguna clave.
+    case "$RPC_SEPOLIA $RPC_BASE_SEPOLIA" in
+        "http://127.0.0.1:"*" http://127.0.0.1:"*) FIRMA=(--unlocked) ;;
+        *) parar "el ensayo solo funciona en este ordenador." ;;
+    esac
+    echo "ENSAYO en copias locales. No se envia nada a las redes de prueba."
+else
+    FIRMA=(--account "$CUENTA")
+    echo
+    pedir_contrasena
+fi
+
+hay_contrato() { local c; c="$(cast code "$1" --rpc-url "$2")" || return 2; [ -n "$c" ] && [ "$c" != 0x ]; }
 
 anotar() { # campo direccion rpc
     forge script "$PROGRAMA" --rpc-url "$3" --sig "anotar(string,address)" "$1" "$2" > /dev/null ||
@@ -73,8 +101,21 @@ anotar() { # campo direccion rpc
     echo "Comprobado y anotado: $1 = $2"
 }
 
-paso() { # numero campo red rpc
-    local n="$1" campo="$2" red="$3" rpc="$4" ya nonce pendiente direccion c d x ok
+# Precio para sustituir una transaccion atascada: el doble que ella y el triple que el precio de ahora.
+precio_para_sustituir() { # rpc hash
+    local ahora antes propina
+    ahora="$(cast gas-price --rpc-url "$1")"
+    antes="$(cast tx "$2" maxFeePerGas --rpc-url "$1" 2> /dev/null | grep -o '^[0-9]*' | head -1)"
+    propina="$(cast tx "$2" maxPriorityFeePerGas --rpc-url "$1" 2> /dev/null | grep -o '^[0-9]*' | head -1)"
+    ahora=$((ahora * 3)); antes=$((${antes:-0} * 2)); propina=$((${propina:-1000000} * 2 + 1))
+    [ "$antes" -gt "$ahora" ] && ahora="$antes"
+    [ "$propina" -gt "$ahora" ] && ahora="$propina"
+    PRECIO=(--with-gas-price "$ahora" --priority-gas-price "$propina")
+}
+
+paso() { # numero campo red rpc explorador
+    local n="$1" campo="$2" red="$3" rpc="$4" web="$5" ya nonce pendiente direccion c d x h
+    PRECIO=()
     echo
     echo "=== $n de 4: $campo, en $red ==="
     ya="$(campo "$campo")"
@@ -84,47 +125,70 @@ paso() { # numero campo red rpc
         echo "Ya estaba creado y es correcto: $ya"
         return
     fi
-    if [ -f "$EN_CURSO" ]; then
-        read -r c d x < "$EN_CURSO"
-        if [ "$c" = "$campo" ] && hay_contrato "$d" "$rpc"; then
-            echo "La ultima vez se corto despues de enviarlo. Ya esta creado."
-            anotar "$campo" "$d" "$rpc"
-            return
-        fi
+    c="" d="" x="" h=""
+    [ -f "$EN_CURSO" ] && read -r c d x h < "$EN_CURSO"
+    if [ "$c" = "$campo" ] && hay_contrato "$d" "$rpc"; then
+        echo "La ultima vez se corto despues de enviarlo. Ya esta creado."
+        anotar "$campo" "$d" "$rpc"
+        return
     fi
     nonce="$(cast nonce "$WALLET" --rpc-url "$rpc")" || parar "no puedo leer $red."
     pendiente="$(cast nonce "$WALLET" --block pending --rpc-url "$rpc")" || parar "no puedo leer $red."
-    [ "$nonce" = "$pendiente" ] || parar "tu wallet tiene una transaccion en camino en $red. Espera y vuelve a ejecutar."
+    if [ "$nonce" != "$pendiente" ]; then
+        if [ "$MODO" != acelerar ]; then
+            [ -n "$h" ] && echo "Transaccion pendiente: $web/tx/$h"
+            parar "hay una transaccion en camino en $red. Espera unos minutos y ejecuta lo mismo. Si sigue igual, usa --acelerar."
+        fi
+        # Solo se sustituye la nuestra, con su mismo numero. Entra una de las dos, nunca las dos.
+        [ "$c" = "$campo" ] && [ "$x" = "$nonce" ] && [ "$pendiente" = $((nonce + 1)) ] ||
+            parar "la transaccion en camino no es de este paso. Avisa a Claude."
+        precio_para_sustituir "$rpc" "$h"
+        echo "Se sustituye la transaccion atascada, con el mismo numero ($nonce) y mas precio."
+    fi
+    [ "$(cast balance "$WALLET" --rpc-url "$rpc")" != 0 ] || parar "$WALLET no tiene ETH de prueba en $red."
     direccion="$(cast compute-address "$WALLET" --nonce "$nonce" | grep -o '0x[0-9a-fA-F]\{40\}')"
 
-    forge script "$PROGRAMA" --rpc-url "$rpc" --sender "$WALLET" --sig "crear(string)" "$campo" > "$EN_CURSO.txt" 2>&1 ||
+    forge script "$PROGRAMA" --rpc-url "$rpc" --sender "$WALLET" --sig "crear(string)" "$campo" "${PRECIO[@]}" > "$EN_CURSO.txt" 2>&1 ||
         { cat "$EN_CURSO.txt"; parar "el ensayo previo ha fallado. No se ha enviado nada."; }
     echo "Crea un contrato nuevo. No mueve USDC. Solo gasta ETH de prueba en gas."
     sed -n '/== Logs ==/,/^$/p' "$EN_CURSO.txt" | sed 1d
-    grep -E "Estimated amount required" "$EN_CURSO.txt"
+    grep -E "Estimated (total gas|amount required)" "$EN_CURSO.txt"
     rm -f "$EN_CURSO.txt"
     echo "Quedara en: $direccion"
-    read -r -p "Escribe si para enviarlo, o cualquier otra cosa para salir: " ok
-    [ "$ok" = si ] || [ "$ok" = "sí" ] || { echo "No se ha enviado. Lo anterior queda guardado."; exit 0; }
+    preguntar "Escribe si para enviarlo, o cualquier otra cosa para salir: " ||
+        { echo "No se ha enviado. Lo anterior queda guardado."; exit 0; }
 
     # Se apunta antes de enviar. Con el mismo numero de transaccion solo puede entrar una: repetir no crea dos.
-    echo "$campo $direccion $nonce" > "$EN_CURSO"
-    forge script "$PROGRAMA" --rpc-url "$rpc" --sender "$WALLET" "${FIRMA[@]}" --broadcast --sig "crear(string)" "$campo"
+    # Cada intento guarda sus datos aparte: si no, Foundry se niega a seguir despues de un corte.
+    export FOUNDRY_BROADCAST="broadcast/$campo-$(date +%s)"
+    echo "$campo $direccion $nonce $h" > "$EN_CURSO"
+    forge script "$PROGRAMA" --rpc-url "$rpc" --sender "$WALLET" "${FIRMA[@]}" "${PRECIO[@]}" --broadcast --sig "crear(string)" "$campo"
+    h="$(cat "$FOUNDRY_BROADCAST"/*/*/crear-latest.json 2> /dev/null | grep -o '"hash": *"0x[0-9a-f]\{64\}"' | head -1 | grep -o '0x[0-9a-f]*')"
+    if [ -n "$h" ]; then
+        echo "$campo $direccion $nonce $h" > "$EN_CURSO"
+        echo "Transaccion: $web/tx/$h"
+    fi
     [ "$CORTAR" = "$campo" ] && { echo "(ensayo: corte simulado)"; exit 9; }
     for _ in $(seq 20); do
         hay_contrato "$direccion" "$rpc" && { anotar "$campo" "$direccion" "$rpc"; return; }
+        [ -z "$h" ] && [ "$(cast nonce "$WALLET" --block pending --rpc-url "$rpc")" = "$nonce" ] &&
+            parar "la transaccion no ha salido y no has gastado nada. Mira el error de arriba y ejecuta lo mismo otra vez."
         sleep 3
     done
-    parar "no veo el contrato todavia. Espera unos minutos y ejecuta lo mismo otra vez."
+    [ "$(cast nonce "$WALLET" --rpc-url "$rpc")" = "$nonce" ] ||
+        parar "la transaccion ha entrado, pero ha fallado: solo se ha gastado su gas. No repitas y avisa a Claude."
+    parar "no veo el contrato todavia. Espera unos minutos y ejecuta lo mismo otra vez. Si sigue igual, usa --acelerar."
 }
 
-paso 1 contratoDeEntregas "Base Sepolia" "$RPC_BASE_SEPOLIA"
-paso 2 emisor "Base Sepolia" "$RPC_BASE_SEPOLIA"
-paso 3 receptor "Sepolia" "$RPC_SEPOLIA"
-paso 4 escrow "Sepolia" "$RPC_SEPOLIA"
+BASE=https://sepolia.basescan.org
+ETH=https://sepolia.etherscan.io
+paso 1 contratoDeEntregas "Base Sepolia" "$RPC_BASE_SEPOLIA" "$BASE"
+paso 2 emisor "Base Sepolia" "$RPC_BASE_SEPOLIA" "$BASE"
+paso 3 receptor "Sepolia" "$RPC_SEPOLIA" "$ETH"
+paso 4 escrow "Sepolia" "$RPC_SEPOLIA" "$ETH"
 
 echo
 echo "Los cuatro contratos estan creados. Ahora se comprueba todo, leyendo las dos redes:"
 cat "$DIRECCIONES"
-unset FOUNDRY_PROFILE
+unset FOUNDRY_PROFILE FOUNDRY_BROADCAST
 bash script/comprobar.sh

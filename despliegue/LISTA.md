@@ -27,8 +27,9 @@ Orden: contrato de entregas y emisor (Base Sepolia); receptor y escrow (Sepolia)
    `git clone https://github.com/RABBITPOOL/solver-intents solver-intents-despliegue && cd solver-intents-despliegue && git submodule update --init`
 2. Escribir a mano la wallet de pausa en `despliegue/direcciones.json`.
 3. Repasar la parte C.
-4. Ensayarlo. Pide la contraseña y crea los cuatro contratos en copias locales, sin enviar nada:
-   `bash script/desplegar.sh --simular 0xe4621Cdee00de1e2045251A9935abb039bd0a4f3 solver-deployer`
+4. Probar los avisos y ensayar los cuatro contratos en copias locales. Ninguno de los dos envía nada:
+   `bash script/desplegar.sh --avisos 0xe4621Cdee00de1e2045251A9935abb039bd0a4f3 solver-deployer`
+   `bash script/desplegar.sh --simular 0xe4621Cdee00de1e2045251A9935abb039bd0a4f3`
 5. En Git Bash, dentro de esa carpeta:
    `bash script/desplegar.sh 0xe4621Cdee00de1e2045251A9935abb039bd0a4f3 solver-deployer`
 

@@ -81,8 +81,10 @@ Todos los comandos se pegan en Git Bash, dentro de la carpeta del proyecto.
 
 **Desplegar**
 
-- `bash script/desplegar.sh --simular 0xDireccion solver-deployer`: ensaya los cuatro contratos y pide la contraseña, sin enviar nada.
+- `bash script/desplegar.sh --avisos 0xDireccion solver-deployer`: prueba el "si" y la contraseña en tu terminal, sin enviar nada.
+- `bash script/desplegar.sh --simular 0xDireccion`: ensaya los cuatro contratos sin preguntar ni enviar nada.
 - `bash script/desplegar.sh 0xDireccion solver-deployer`: despliega, preguntando antes de cada contrato.
+- `bash script/desplegar.sh --acelerar 0xDireccion solver-deployer`: sustituye una transacción atascada, con su mismo número, y sigue.
 - `bash script/comprobar.sh`: comprueba lo desplegado.
 - `bash script/verificar.sh` y `bash script/verificar.sh etherscan`: publican el código.
 
