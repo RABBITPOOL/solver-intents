@@ -152,8 +152,19 @@ paso() { # numero campo red rpc explorador
         # Solo se sustituye la nuestra, con su mismo numero. Entra una de las dos, nunca las dos.
         [ "$c" = "$campo" ] && [ "$x" = "$nonce" ] && [ "$pendiente" = $((nonce + 1)) ] ||
             parar "la transaccion en camino no es de este paso. Avisa a Claude."
-        precio_para_sustituir "$rpc" "$h"
-        echo "Se sustituye la transaccion atascada, con el mismo numero ($nonce) y mas precio."
+    fi
+    if [ "$c" = "$campo" ] && [ "$x" = "$nonce" ]; then
+        # Algunos nodos no ensenan las transacciones en camino. Se repite siempre con el mismo numero.
+        [ -n "$h" ] && echo "Ya hubo un intento, que no ha entrado: $web/tx/$h"
+        if [ "$MODO" = acelerar ]; then
+            precio_para_sustituir "$rpc" "$h"
+            echo "Se sustituye la transaccion atascada, con el mismo numero ($nonce) y mas precio."
+        fi
+    elif [ "$c" = "$campo" ]; then
+        # Ese numero ya esta gastado y no hay contrato: solo se sigue si la red confirma que fallo.
+        [ -n "$h" ] && [ "$(cast receipt "$h" status --rpc-url "$rpc" 2> /dev/null | cut -c1)" = 0 ] ||
+            parar "el intento anterior ya no esta en camino, pero no veo su contrato en $d. Espera unos minutos y repite. Si sigue igual, avisa a Claude."
+        echo "El intento anterior fallo y no creo nada: $web/tx/$h"
     fi
     [ "$(cast balance "$WALLET" --rpc-url "$rpc")" != 0 ] || parar "$WALLET no tiene ETH de prueba en $red."
     direccion="$(cast compute-address "$WALLET" --nonce "$nonce" | grep -o '0x[0-9a-fA-F]\{40\}')"
