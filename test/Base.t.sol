@@ -14,6 +14,8 @@ import { MockCcipRouter } from "./mocks/MockCcipRouter.sol";
 import { MockUSDC } from "./mocks/Tokens.sol";
 
 /// @notice Monta las dos redes. Es una sola maquina de pruebas: se cambia de red cambiando el numero de red.
+/// @dev La hora se lee con `vm.getBlockTimestamp()`: con `via_ir`, `block.timestamp` puede quedarse con el valor anterior
+/// a `vm.warp`.
 abstract contract BaseTest is Test {
     uint256 internal constant SEPOLIA = 11_155_111;
     uint256 internal constant BASE = 84_532;
@@ -96,8 +98,8 @@ abstract contract BaseTest is Test {
         o.user = user;
         o.nonce = nonce;
         o.originChainId = SEPOLIA;
-        o.fillDeadline = uint32(block.timestamp + 10 minutes);
-        o.expires = uint32(block.timestamp + 3 hours);
+        o.fillDeadline = uint32(vm.getBlockTimestamp() + 10 minutes);
+        o.expires = uint32(vm.getBlockTimestamp() + 3 hours);
         o.inputOracle = address(receiver);
         o.inputs = new uint256[2][](1);
         o.inputs[0] = [uint256(uint160(address(usdcS))), amountIn];
@@ -140,7 +142,7 @@ abstract contract BaseTest is Test {
 
     function _fill(StandardOrder memory o, bytes32 orderId, address who) internal returns (uint32 filledAt) {
         vm.chainId(BASE);
-        filledAt = uint32(block.timestamp);
+        filledAt = uint32(vm.getBlockTimestamp());
         vm.prank(who);
         settler.fill(orderId, o.outputs[0], o.fillDeadline, abi.encode(_id(who)));
     }

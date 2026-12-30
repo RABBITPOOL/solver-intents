@@ -21,11 +21,11 @@ contract IntentEscrowTest is BaseTest {
         assertEq(usdcS.balanceOf(address(escrow)), IN);
         assertEq(escrow.totalLocked(), IN);
 
-        uint32 at = _fill(o, id, solver);
+        uint32 filledAt = _fill(o, id, solver);
         assertEq(usdcB.balanceOf(user), OUT, "el usuario cobra en Base");
 
-        _prove(o, id, solver, at);
-        escrow.finalise(o, _id(solver), at);
+        _prove(o, id, solver, filledAt);
+        escrow.finalise(o, _id(solver), filledAt);
 
         assertEq(usdcS.balanceOf(solver), IN, "el solver cobra en Sepolia");
         assertEq(usdcS.balanceOf(address(escrow)), 0);
@@ -156,11 +156,11 @@ contract IntentEscrowTest is BaseTest {
     function test_pausa_no_frena_el_cobro_del_solver() public {
         StandardOrder memory o = _order(1);
         bytes32 id = _open(o);
-        uint32 at = _fill(o, id, solver);
+        uint32 filledAt = _fill(o, id, solver);
         vm.prank(guardian);
         escrow.pause();
-        _prove(o, id, solver, at);
-        escrow.finalise(o, _id(solver), at);
+        _prove(o, id, solver, filledAt);
+        escrow.finalise(o, _id(solver), filledAt);
         assertEq(usdcS.balanceOf(solver), IN);
     }
 
@@ -220,10 +220,10 @@ contract IntentEscrowTest is BaseTest {
         usdcB.mint(solver, 100 ether);
         StandardOrder memory o = _order(1, IN, 9.99 ether);
         bytes32 id = _open(o);
-        uint32 at = _fill(o, id, solver);
+        uint32 filledAt = _fill(o, id, solver);
         assertEq(usdcB.balanceOf(user), 9.99 ether);
-        _prove(o, id, solver, at);
-        escrow.finalise(o, _id(solver), at);
+        _prove(o, id, solver, filledAt);
+        escrow.finalise(o, _id(solver), filledAt);
         assertEq(usdcS.balanceOf(solver), IN);
     }
 
@@ -232,9 +232,9 @@ contract IntentEscrowTest is BaseTest {
         amountOut = bound(amountOut, 1, 1000e6);
         StandardOrder memory o = _order(1, amountIn, amountOut);
         bytes32 id = _open(o);
-        uint32 at = _fill(o, id, solver);
-        _prove(o, id, solver, at);
-        escrow.finalise(o, _id(solver), at);
+        uint32 filledAt = _fill(o, id, solver);
+        _prove(o, id, solver, filledAt);
+        escrow.finalise(o, _id(solver), filledAt);
         assertEq(usdcS.balanceOf(solver), amountIn);
         assertEq(usdcB.balanceOf(user), amountOut);
     }
@@ -276,10 +276,10 @@ contract IntentEscrowTest is BaseTest {
         StandardOrder memory a = _order(1);
         bytes32 id = _open(a);
         _open(_order(2));
-        uint32 at = _fill(a, id, solver);
-        _prove(a, id, solver, at);
-        evil.arm(address(escrow), abi.encodeCall(escrow.finalise, (a, _id(solver), at)));
-        escrow.finalise(a, _id(solver), at);
+        uint32 filledAt = _fill(a, id, solver);
+        _prove(a, id, solver, filledAt);
+        evil.arm(address(escrow), abi.encodeCall(escrow.finalise, (a, _id(solver), filledAt)));
+        escrow.finalise(a, _id(solver), filledAt);
         assertTrue(evil.attempted());
         assertFalse(evil.succeeded());
         assertEq(evil.balanceOf(solver), IN);
@@ -297,7 +297,7 @@ contract IntentEscrowTest is BaseTest {
 
     function test_orden_con_plazo_de_entrega_vencido_no() public {
         StandardOrder memory o = _order(1);
-        o.fillDeadline = uint32(block.timestamp);
+        o.fillDeadline = uint32(vm.getBlockTimestamp());
         vm.prank(user);
         vm.expectRevert(InputSettlerBase.TimestampPassed.selector);
         escrow.open(o);
@@ -313,7 +313,7 @@ contract IntentEscrowTest is BaseTest {
 
     function test_bloqueo_maximo() public {
         StandardOrder memory o = _order(1);
-        o.expires = uint32(block.timestamp + 6 hours + 1);
+        o.expires = uint32(vm.getBlockTimestamp() + 6 hours + 1);
         vm.prank(user);
         vm.expectRevert(IntentEscrow.LockTooLong.selector);
         escrow.open(o);
@@ -333,24 +333,24 @@ contract IntentEscrowTest is BaseTest {
         StandardOrder memory o = _order(1);
         bytes32 id = _open(o);
         vm.warp(uint256(o.fillDeadline) + 1);
-        uint32 at = uint32(block.timestamp);
+        uint32 filledAt = uint32(vm.getBlockTimestamp());
         // El solver miente sobre el plazo en la red de destino.
         vm.chainId(BASE);
         vm.prank(solver);
         settler.fill(id, o.outputs[0], type(uint48).max, abi.encode(_id(solver)));
-        _prove(o, id, solver, at);
-        vm.expectRevert(abi.encodeWithSelector(InputSettlerBase.FilledTooLate.selector, o.fillDeadline, at));
-        escrow.finalise(o, _id(solver), at);
+        _prove(o, id, solver, filledAt);
+        vm.expectRevert(abi.encodeWithSelector(InputSettlerBase.FilledTooLate.selector, o.fillDeadline, filledAt));
+        escrow.finalise(o, _id(solver), filledAt);
     }
 
     /// @dev Si la prueba llega despues del plazo pero nadie pidio la devolucion, el solver aun cobra.
     function test_cobro_tardio_si_no_hubo_devolucion() public {
         StandardOrder memory o = _order(1);
         bytes32 id = _open(o);
-        uint32 at = _fill(o, id, solver);
+        uint32 filledAt = _fill(o, id, solver);
         vm.warp(uint256(o.expires) + 1);
-        _prove(o, id, solver, at);
-        escrow.finalise(o, _id(solver), at);
+        _prove(o, id, solver, filledAt);
+        escrow.finalise(o, _id(solver), filledAt);
         assertEq(usdcS.balanceOf(solver), IN);
     }
 
@@ -360,11 +360,11 @@ contract IntentEscrowTest is BaseTest {
         StandardOrder memory o = _order(1);
         bytes32 id = _open(o);
         _open(_order(2));
-        uint32 at = _fill(o, id, solver);
-        _prove(o, id, solver, at);
-        escrow.finalise(o, _id(solver), at);
+        uint32 filledAt = _fill(o, id, solver);
+        _prove(o, id, solver, filledAt);
+        escrow.finalise(o, _id(solver), filledAt);
         vm.expectRevert(IntentEscrow.InvalidOrderStatus.selector);
-        escrow.finalise(o, _id(solver), at);
+        escrow.finalise(o, _id(solver), filledAt);
     }
 
     function test_cobrada_no_se_devuelve_y_devuelta_no_se_cobra() public {
@@ -372,17 +372,17 @@ contract IntentEscrowTest is BaseTest {
         StandardOrder memory b = _order(2);
         bytes32 idA = _open(a);
         bytes32 idB = _open(b);
-        uint32 at = _fill(a, idA, solver);
+        uint32 filledAt = _fill(a, idA, solver);
         _fill(b, idB, solver);
-        _prove(a, idA, solver, at);
-        _prove(b, idB, solver, at);
-        escrow.finalise(a, _id(solver), at);
+        _prove(a, idA, solver, filledAt);
+        _prove(b, idB, solver, filledAt);
+        escrow.finalise(a, _id(solver), filledAt);
         vm.warp(uint256(a.expires) + 1);
         vm.expectRevert(IntentEscrow.InvalidOrderStatus.selector);
         escrow.refund(a);
         escrow.refund(b);
         vm.expectRevert(IntentEscrow.InvalidOrderStatus.selector);
-        escrow.finalise(b, _id(solver), at);
+        escrow.finalise(b, _id(solver), filledAt);
     }
 
     function test_orden_que_no_existe() public {
@@ -397,23 +397,23 @@ contract IntentEscrowTest is BaseTest {
     function test_sin_prueba_no_se_cobra() public {
         StandardOrder memory o = _order(1);
         bytes32 id = _open(o);
-        uint32 at = _fill(o, id, solver);
+        uint32 filledAt = _fill(o, id, solver);
         vm.chainId(SEPOLIA);
         vm.expectRevert(BaseInputOracle.NotProven.selector);
-        escrow.finalise(o, _id(solver), at);
+        escrow.finalise(o, _id(solver), filledAt);
     }
 
     function test_otro_no_cobra_la_entrega_del_solver() public {
         StandardOrder memory o = _order(1);
         bytes32 id = _open(o);
-        uint32 at = _fill(o, id, solver);
-        _prove(o, id, solver, at);
+        uint32 filledAt = _fill(o, id, solver);
+        _prove(o, id, solver, filledAt);
         vm.prank(stranger);
         vm.expectRevert(BaseInputOracle.NotProven.selector);
-        escrow.finalise(o, _id(stranger), at);
+        escrow.finalise(o, _id(stranger), filledAt);
         // Si la lanza un tercero con los datos buenos, el dinero va igualmente al solver.
         vm.prank(stranger);
-        escrow.finalise(o, _id(solver), at);
+        escrow.finalise(o, _id(solver), filledAt);
         assertEq(usdcS.balanceOf(solver), IN);
     }
 
@@ -422,10 +422,10 @@ contract IntentEscrowTest is BaseTest {
         StandardOrder memory b = _order(2);
         bytes32 idA = _open(a);
         _open(b);
-        uint32 at = _fill(a, idA, solver);
-        _prove(a, idA, solver, at);
+        uint32 filledAt = _fill(a, idA, solver);
+        _prove(a, idA, solver, filledAt);
         vm.expectRevert(BaseInputOracle.NotProven.selector);
-        escrow.finalise(b, _id(solver), at);
+        escrow.finalise(b, _id(solver), filledAt);
     }
 
     function test_dos_solvers_solo_paga_el_primero() public {

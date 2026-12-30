@@ -18,32 +18,34 @@ contract FillProofTest is BaseTest {
         vm.chainId(BASE);
         vm.prank(solver);
         vm.expectRevert(FillProofSender.NotFilled.selector);
-        sender.submit{ value: 0.001 ether }(address(receiver), id, _id(solver), uint32(block.timestamp), o.outputs[0]);
+        sender.submit{ value: 0.001 ether }(
+            address(receiver), id, _id(solver), uint32(vm.getBlockTimestamp()), o.outputs[0]
+        );
     }
 
     function test_no_se_cambia_solver_hora_ni_cantidad_en_la_prueba() public {
         StandardOrder memory o = _order(1);
         bytes32 id = _open(o);
-        uint32 at = _fill(o, id, solver);
+        uint32 filledAt = _fill(o, id, solver);
         vm.deal(stranger, 1 ether);
         vm.startPrank(stranger);
         vm.expectRevert(FillProofSender.NotFilled.selector);
-        sender.submit{ value: 0.001 ether }(address(receiver), id, _id(stranger), at, o.outputs[0]);
+        sender.submit{ value: 0.001 ether }(address(receiver), id, _id(stranger), filledAt, o.outputs[0]);
         vm.expectRevert(FillProofSender.NotFilled.selector);
-        sender.submit{ value: 0.001 ether }(address(receiver), id, _id(solver), at - 1, o.outputs[0]);
+        sender.submit{ value: 0.001 ether }(address(receiver), id, _id(solver), filledAt - 1, o.outputs[0]);
         o.outputs[0].amount += 1;
         vm.expectRevert(FillProofSender.NotFilled.selector);
-        sender.submit{ value: 0.001 ether }(address(receiver), id, _id(solver), at, o.outputs[0]);
+        sender.submit{ value: 0.001 ether }(address(receiver), id, _id(solver), filledAt, o.outputs[0]);
     }
 
     function test_devuelve_el_sobrante_de_la_tarifa() public {
         StandardOrder memory o = _order(1);
         bytes32 id = _open(o);
-        uint32 at = _fill(o, id, solver);
-        uint256 quoted = sender.quote(address(receiver), id, _id(solver), at, o.outputs[0]);
+        uint32 filledAt = _fill(o, id, solver);
+        uint256 quoted = sender.quote(address(receiver), id, _id(solver), filledAt, o.outputs[0]);
         assertEq(quoted, 0.001 ether);
         vm.prank(solver);
-        sender.submit{ value: 0.5 ether }(address(receiver), id, _id(solver), at, o.outputs[0]);
+        sender.submit{ value: 0.5 ether }(address(receiver), id, _id(solver), filledAt, o.outputs[0]);
         assertEq(solver.balance, 1 ether - quoted);
         assertEq(address(sender).balance, 0);
     }
@@ -51,10 +53,10 @@ contract FillProofTest is BaseTest {
     function test_tarifa_insuficiente() public {
         StandardOrder memory o = _order(1);
         bytes32 id = _open(o);
-        uint32 at = _fill(o, id, solver);
+        uint32 filledAt = _fill(o, id, solver);
         vm.prank(solver);
         vm.expectRevert(abi.encodeWithSelector(FillProofSender.InsufficientFee.selector, 0.001 ether, 0.0005 ether));
-        sender.submit{ value: 0.0005 ether }(address(receiver), id, _id(solver), at, o.outputs[0]);
+        sender.submit{ value: 0.0005 ether }(address(receiver), id, _id(solver), filledAt, o.outputs[0]);
     }
 
     function test_solo_el_router_entrega_mensajes() public {
@@ -81,22 +83,22 @@ contract FillProofTest is BaseTest {
     function test_prueba_repetida_no_hace_dano() public {
         StandardOrder memory o = _order(1);
         bytes32 id = _open(o);
-        uint32 at = _fill(o, id, solver);
-        _prove(o, id, solver, at);
+        uint32 filledAt = _fill(o, id, solver);
+        _prove(o, id, solver, filledAt);
         routerB.deliver(0, routerS);
-        escrow.finalise(o, _id(solver), at);
+        escrow.finalise(o, _id(solver), filledAt);
         assertEq(usdcS.balanceOf(solver), IN);
     }
 
     function test_enviar_a_un_receptor_equivocado_no_estropea_la_orden() public {
         StandardOrder memory o = _order(1);
         bytes32 id = _open(o);
-        uint32 at = _fill(o, id, solver);
+        uint32 filledAt = _fill(o, id, solver);
         vm.prank(solver);
-        sender.submit{ value: 0.001 ether }(stranger, id, _id(solver), at, o.outputs[0]);
+        sender.submit{ value: 0.001 ether }(stranger, id, _id(solver), filledAt, o.outputs[0]);
         // Se vuelve a enviar bien y se cobra.
-        _prove(o, id, solver, at);
-        escrow.finalise(o, _id(solver), at);
+        _prove(o, id, solver, filledAt);
+        escrow.finalise(o, _id(solver), filledAt);
         assertEq(usdcS.balanceOf(solver), IN);
     }
 }

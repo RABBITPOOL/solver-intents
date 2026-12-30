@@ -44,7 +44,7 @@ contract InvariantesTest is BaseTest {
         if (orders.length == 0) return;
         i = i % orders.length;
         StandardOrder memory o = orders[i];
-        if (filledAt[i] != 0 || block.timestamp > o.fillDeadline) return;
+        if (filledAt[i] != 0 || vm.getBlockTimestamp() > o.fillDeadline) return;
         vm.chainId(SEPOLIA);
         filledAt[i] = _fill(o, escrow.orderIdentifier(o), solver);
         vm.chainId(SEPOLIA);
@@ -71,14 +71,14 @@ contract InvariantesTest is BaseTest {
             } catch { }
         } else {
             try escrow.refund(o) {
-                assertGt(block.timestamp, o.expires);
+                assertGt(vm.getBlockTimestamp(), o.expires);
                 refunded += o.inputs[0][1];
             } catch { }
         }
     }
 
     function pasaTiempo(uint256 s) external {
-        vm.warp(block.timestamp + bound(s, 1, 90 minutes));
+        vm.warp(vm.getBlockTimestamp() + bound(s, 1, 90 minutes));
     }
 
     /// forge-config: default.invariant.runs = 128
