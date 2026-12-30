@@ -46,6 +46,31 @@ abstract contract ComprobarDespliegue is Despliegue {
         });
     }
 
+    // ------------------------------------------------------------------ Archivo de direcciones
+
+    function _leerDirecciones(string memory archivo) internal view returns (Direcciones memory d) {
+        string memory json = vm.readFile(archivo);
+        d.walletDePausa = _direccion(archivo, json, "walletDePausa");
+        d.contratoDeEntregas = _direccion(archivo, json, "contratoDeEntregas");
+        d.emisor = _direccion(archivo, json, "emisor");
+        d.receptor = _direccion(archivo, json, "receptor");
+        d.escrow = _direccion(archivo, json, "escrow");
+    }
+
+    /// @dev Las mayusculas y minusculas de una direccion son un codigo de control: si no cuadran, esta mal copiada.
+    function _direccion(string memory archivo, string memory json, string memory nombre)
+        private
+        pure
+        returns (address a)
+    {
+        string memory texto = vm.parseJsonString(json, string.concat(".", nombre));
+        require(bytes(texto).length != 0, string.concat("AUN_SIN_DESPLEGAR: falta ", nombre, " en ", archivo));
+        a = vm.parseAddress(texto);
+        if (keccak256(bytes(vm.toString(a))) != keccak256(bytes(texto))) {
+            revert Distinto(string.concat("mayusculas de ", nombre), vm.toString(a), texto);
+        }
+    }
+
     // ------------------------------------------------------------------ Sepolia
 
     function _comprobarEscrow(Red memory r, Direcciones memory d) internal {

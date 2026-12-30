@@ -2,3 +2,6 @@ out/
 cache/
 broadcast/
 .env*
+despliegue/*.en-curso
+despliegue/*.en-curso.txt
+despliegue/ensayo*.json

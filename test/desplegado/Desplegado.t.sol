@@ -2,37 +2,42 @@
 pragma solidity 0.8.39;
 
 import { IRouterClient } from "ccip/interfaces/IRouterClient.sol";
+import { console2 } from "forge-std/console2.sol";
 
 import { ComprobarDespliegue } from "../ComprobarDespliegue.sol";
 
 /// @notice Se ejecuta despues de desplegar: FOUNDRY_PROFILE=desplegado forge test
 /// Lee los contratos reales de Sepolia y Base Sepolia. No envia transacciones.
 contract DesplegadoTest is ComprobarDespliegue {
-    string internal constant ARCHIVO = "despliegue/direcciones.json";
-
-    function _leer() private view returns (Direcciones memory d) {
-        string memory json = vm.readFile(ARCHIVO);
-        d.walletDePausa = _direccion(json, "walletDePausa");
-        d.contratoDeEntregas = _direccion(json, "contratoDeEntregas");
-        d.emisor = _direccion(json, "emisor");
-        d.receptor = _direccion(json, "receptor");
-        d.escrow = _direccion(json, "escrow");
-    }
-
-    function _direccion(string memory json, string memory nombre) private pure returns (address) {
-        string memory texto = vm.parseJsonString(json, string.concat(".", nombre));
-        require(bytes(texto).length != 0, string.concat("AUN_SIN_DESPLEGAR: falta ", nombre, " en ", ARCHIVO));
-        return vm.parseAddress(texto);
-    }
+    /// @dev Solo el ensayo en copias locales cambia estos tres datos. La salida dice siempre cuales se han usado.
+    string internal archivo = vm.envOr("DIRECCIONES", string("despliegue/direcciones.json"));
+    string internal rpcSepolia = vm.envOr("RPC_SEPOLIA", string("https://ethereum-sepolia-rpc.publicnode.com"));
+    string internal rpcBase = vm.envOr("RPC_BASE_SEPOLIA", string("https://sepolia.base.org"));
 
     function _sepolia() private returns (Direcciones memory d) {
-        d = _leer();
-        vm.createSelectFork("https://ethereum-sepolia-rpc.publicnode.com");
+        d = _leerDirecciones(archivo);
+        console2.log(string.concat("leyendo ", archivo, " y ", rpcSepolia));
+        vm.createSelectFork(rpcSepolia);
     }
 
     function _baseSepolia() private returns (Direcciones memory d) {
-        d = _leer();
-        vm.createSelectFork("https://sepolia.base.org");
+        d = _leerDirecciones(archivo);
+        console2.log(string.concat("leyendo ", archivo, " y ", rpcBase));
+        vm.createSelectFork(rpcBase);
+    }
+
+    /// @dev Las demas comprobaciones comparan con el codigo de esta carpeta. Esta exige que sea el auditado: si no, un
+    /// cambio olvidado aqui se compararia consigo mismo.
+    function test_el_codigo_de_esta_carpeta_es_el_auditado() public view {
+        string memory aprobado = vm.readFile("despliegue/aprobado.json");
+        console2.log("commit auditado:", vm.parseJsonString(aprobado, ".commit"));
+        console2.log("commit de OIF:", vm.parseJsonString(aprobado, ".oif"));
+        string[4] memory nombres = ["OutputSettlerSimple", SENDER, RECEIVER, ESCROW];
+        for (uint256 i; i < 4; ++i) {
+            bytes32 esperado = vm.parseJsonBytes32(aprobado, string.concat(".", nombres[i]));
+            bytes32 hay = keccak256(vm.getCode(_artefacto(nombres[i])));
+            if (hay != esperado) revert Distinto(nombres[i], vm.toString(esperado), vm.toString(hay));
+        }
     }
 
     function test_sepolia_escrow() public {
@@ -47,7 +52,7 @@ contract DesplegadoTest is ComprobarDespliegue {
     function test_decimales_de_los_dos_usdc() public {
         Direcciones memory d = _sepolia();
         uint256 declarados = _comprobarDecimalesSepolia(_redReal(), d);
-        vm.createSelectFork("https://sepolia.base.org");
+        vm.createSelectFork(rpcBase);
         _comprobarDecimalesBase(_redReal(), declarados);
     }
 

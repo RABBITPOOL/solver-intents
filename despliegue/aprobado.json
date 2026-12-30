@@ -1,0 +1,8 @@
+{
+  "commit": "6c6af1d4c1a8754ab44742e8e1c0384512e43900",
+  "oif": "b260675f1d0402db86723d4e74ceb8939e48d38b",
+  "OutputSettlerSimple": "0xb37850cb76c5d67cabeee8ae9e1bd97def4c53858afbed15fca101df15e87747",
+  "FillProofSender": "0xf5bee754d54ab11517c26073cc643d2d686848d52a678a82364060f767beeac5",
+  "FillProofReceiver": "0xbb12aa99c4798c450ff0adf5bf010d3cfcdc0ab57b0909c4a6dcf1cb36d98097",
+  "IntentEscrow": "0x456a4bc0389c1b308c6378c79bae1e84065f4a0e990da95e0b1166e825112545"
+}
